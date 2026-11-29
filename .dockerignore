@@ -1,0 +1,31 @@
+# Git metadata
+.git/
+.gitignore
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.Python
+.venv/
+venv/
+env/
+
+# Testing and linting
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Logs and generated output
+*.log
+logs/
+reports/
+
+# OS files
+.DS_Store

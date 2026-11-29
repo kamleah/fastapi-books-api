@@ -1,0 +1,203 @@
+@import "tailwindcss";
+
+/* Class-based dark mode: <html class="dark"> (set by the theme toggle). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* Light is the default; .dark overrides the same variables.           */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+  --paper: #f2f4f7;
+  --surface: #ffffff;
+  --sunken: #e9edf2;
+  --ink: #18233c;
+  --muted: #576175;
+  --line: #d9dee7;
+  --brand: #0d6b5b;
+  --brand-hover: #0a5648;
+  --brand-ink: #ffffff;
+  --brand-soft: #dcf0ea;
+  --ochre: #c9860f;
+  --plum: #8a3f6b;
+  --azure: #2f5bd1;
+  --danger: #b42318;
+  --danger-soft: #fdeceb;
+  --success: #12704a;
+  --success-soft: #e1f4ea;
+}
+
+.dark {
+  color-scheme: dark;
+  --paper: #0d1423;
+  --surface: #151e32;
+  --sunken: #0a101d;
+  --ink: #e7ebf3;
+  --muted: #9ba6bd;
+  --line: #27324b;
+  --brand: #3cc4a6;
+  --brand-hover: #5ad3b8;
+  --brand-ink: #06231c;
+  --brand-soft: #123a35;
+  --ochre: #e8a73a;
+  --plum: #c477a3;
+  --azure: #7592f2;
+  --danger: #f2877d;
+  --danger-soft: #3a1b1b;
+  --success: #5fd3a0;
+  --success-soft: #11332a;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-ochre: var(--ochre);
+  --color-plum: var(--plum);
+  --color-azure: var(--azure);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+}
+
+@theme {
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-spine: spine-up 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-pop: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  --animate-toast: toast-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  --animate-message: message-in 0.3s ease-out both;
+  --animate-row: row-in 0.28s ease-out both;
+  --animate-dot: dot-bounce 1.2s ease-in-out infinite;
+  --animate-caret: caret 1s steps(2, start) infinite;
+
+  @keyframes spine-up {
+    from { transform: scaleY(0); opacity: 0; }
+    to { transform: scaleY(1); opacity: 1; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(8px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateX(16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes message-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes row-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes dot-bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.45; }
+    40% { transform: translateY(-4px); opacity: 1; }
+  }
+  @keyframes caret {
+    to { visibility: hidden; }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--brand-soft);
+    color: var(--ink);
+  }
+
+  /* Lock page scroll while a modal <dialog> is open. */
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown content (assistant replies)                                */
+/* ------------------------------------------------------------------ */
+@layer components {
+  .md {
+    font-size: 0.97rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+  .md > * + * { margin-top: 0.85em; }
+  .md h1, .md h2, .md h3, .md h4 {
+    margin-top: 1.2em;
+    font-size: 1.05rem;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+  .md ul, .md ol { padding-left: 1.4em; }
+  .md ul { list-style: disc; }
+  .md ol { list-style: decimal; }
+  .md li + li { margin-top: 0.3em; }
+  .md a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+  .md strong { font-weight: 650; }
+  .md blockquote {
+    border-left: 3px solid var(--line);
+    padding-left: 1em;
+    color: var(--muted);
+  }
+  .md code {
+    padding: 0.15em 0.4em;
+    border-radius: 6px;
+    background: var(--sunken);
+    font-size: 0.88em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .md pre {
+    overflow-x: auto;
+    padding: 0.9em 1em;
+    border-radius: 12px;
+    background: var(--sunken);
+    border: 1px solid var(--line);
+  }
+  .md pre code { padding: 0; background: none; }
+  .md table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
+  .md th, .md td { padding: 0.5em 0.7em; border: 1px solid var(--line); text-align: left; }
+  .md th { background: var(--sunken); }
+  .md hr { border: 0; border-top: 1px solid var(--line); }
+}

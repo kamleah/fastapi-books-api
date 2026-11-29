@@ -1,0 +1,26 @@
+services:
+  books-chat-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: books-chat-ui
+    ports:
+      - "3000:3000"
+    # Clear stale Next.js route manifests before starting dev server.
+    # This fixes the misleading "page.jsx doesn't have a root layout" overlay
+    # that can appear when a persisted .next volume was built from older files.
+    command: sh -c "rm -rf .next && npm run dev"
+    environment:
+      NODE_ENV: development
+      NEXT_TELEMETRY_DISABLED: "1"
+      # FastAPI is already published on the Mac host at port 8000.
+      # Do not use localhost here: inside this container, localhost means this container.
+      FASTAPI_BASE_URL: http://host.docker.internal:8000
+      FASTAPI_LOGIN_PATH: ${FASTAPI_LOGIN_PATH:-/api/users/login}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    restart: unless-stopped

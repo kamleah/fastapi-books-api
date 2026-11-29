@@ -1,0 +1,19 @@
+services:
+  books-chat-ui:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: books-chat-ui
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Host-published FastAPI on Mac/Windows Docker Desktop.
+      # If both containers share a Docker network, set FASTAPI_BASE_URL=http://api:8000.
+      FASTAPI_BASE_URL: ${FASTAPI_BASE_URL:-http://host.docker.internal:8000}
+      FASTAPI_LOGIN_PATH: ${FASTAPI_LOGIN_PATH:-/api/users/login}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    init: true
