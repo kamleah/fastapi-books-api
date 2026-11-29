@@ -1,4 +1,13 @@
 
+"""Tools the Book Agent is allowed to call.
+
+An 'agent' is an LLM that can decide to call functions ('tools'). Here the
+tools are thin wrappers that call our MCP server over HTTP using the logged-in
+user's JWT, so the agent can only do what that user may do.
+
+Only READ tools are exposed (search_books, get_book), which is why the agent
+is read-only.
+"""
 import json
 import os
 from contextlib import asynccontextmanager
@@ -10,6 +19,8 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 
+# Where the MCP server lives. Inside the API container that is the API itself (/mcp/
+# is mounted in main.py).
 MCP_SERVER_URL = os.getenv(
     "MCP_SERVER_URL",
     "http://127.0.0.1:8000/mcp/",
@@ -104,6 +115,7 @@ def create_book_tools(access_token: str):
     never included in the model-visible tool arguments.
     """
 
+    # `@tool` turns a function into a LangChain tool. Its type hints and docstring are sent to the LLM so it knows when and how to call it.
     @tool
     async def search_books(
         search: str | None = None,
@@ -175,4 +187,5 @@ def create_book_tools(access_token: str):
             {"book_id": book_id},
         )
 
+    # This list is what the agent receives; a tool that is not listed here can never be called.
     return [search_books, get_book]

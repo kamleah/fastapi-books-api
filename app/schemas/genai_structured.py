@@ -1,4 +1,9 @@
 
+"""Schemas for 'structured output' from Gemini.
+
+`BookMetadataAnalysis` is given to Gemini as the required JSON schema, so the
+model must reply with exactly these fields.
+"""
 from pydantic import BaseModel, Field
 
 

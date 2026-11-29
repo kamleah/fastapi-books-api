@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * ConfirmDialog: 'Are you sure?' modal used before deleting.
+ */
+
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
 

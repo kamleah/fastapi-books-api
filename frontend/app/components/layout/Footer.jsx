@@ -1,3 +1,6 @@
+/**
+ * Footer shown on every page; it also hosts the ApiStatus indicator.
+ */
 import Link from "next/link";
 import Logo from "./Logo";
 import ApiStatus from "./ApiStatus";

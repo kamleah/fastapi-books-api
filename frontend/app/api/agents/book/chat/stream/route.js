@@ -42,6 +42,7 @@ export async function POST(request) {
   }
 
   const jar = await cookies();
+  // Read the JWT from the HTTP-only cookie on the SERVER. Browser JavaScript never sees it.
   const token = jar.get("books_mcp_access_token")?.value;
   if (!token) {
     return Response.json(

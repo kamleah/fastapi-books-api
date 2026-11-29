@@ -1,3 +1,7 @@
+/**
+ * Button: the shared button with variants (primary, secondary, ...) and sizes, so
+ * every button looks the same.
+ */
 import { cn } from "@/lib/cn";
 
 const base =

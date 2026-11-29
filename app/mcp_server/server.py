@@ -1,4 +1,18 @@
 
+"""The Books MCP server.
+
+MCP (Model Context Protocol) is an open standard that lets AI apps use your
+software through three kinds of building blocks:
+  * TOOLS     - actions the AI can call        (@mcp.tool)      e.g. search_books
+  * RESOURCES - read-only data it can load     (@mcp.resource)  e.g. books://catalog
+  * PROMPTS   - reusable prompt templates      (@mcp.prompt)    e.g. book_recommendation
+
+Mounted inside FastAPI at /mcp/ (see app/main.py) and protected by JWT. The
+Book Agent (app/agents) talks to it, and so can any MCP client or the MCP Inspector.
+
+The second half of the file (progress, notifications, roots, sampling,
+elicitation) contains small demos of advanced MCP features for learning.
+"""
 import sys
 from pathlib import Path
 from typing import Literal
@@ -62,6 +76,7 @@ class GetAuthorOutput(BaseModel):
     author: AuthorOutput | None = None
 
 
+# The single server instance. Every `@mcp.tool()` below registers a function on it.
 mcp = BooksMCPServer(
     "books-catalog",
     instructions=(

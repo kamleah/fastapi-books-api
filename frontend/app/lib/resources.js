@@ -2,14 +2,20 @@
  * Declarative config for the Books and Authors management pages.
  * Endpoints go through the Next.js proxy in app/api/backend/[...path].
  */
+// One config object describes each admin page (fields, table columns, endpoint).
+// ResourceManager renders ANY resource from this config - to add a new one (e.g.
+// Publishers), add an entry here.
 export const RESOURCES = {
   books: {
     slug: "books",
     title: "Books",
     singular: "book",
     description: "Search the catalogue, add new titles and keep prices and authors up to date.",
+    // Browser URL. /api/backend/... is proxied by Next.js to FastAPI /api/v1/books
+    // (see app/api/backend/[...path]/route.js).
     endpoint: "/api/backend/api/v1/books",
     editable: true,
+    // Fields matched by the search box on the page.
     searchKeys: ["title", "isbn", "author_id"],
     fields: [
       { key: "title", label: "Title", required: true, maxLength: 200, placeholder: "The Pragmatic Programmer" },
@@ -43,11 +49,14 @@ export const RESOURCES = {
   },
 };
 
+// Options shown in the 'rows per page' dropdown.
 export const PAGE_SIZES = [5, 10, 20, 50];
 
 /** Rotating accent colours used for book spines and author avatars. */
 export const SWATCHES = ["bg-brand", "bg-azure", "bg-ochre", "bg-plum"];
 
+// Pick a stable colour from the list for an id, so the same book/author always gets
+// the same colour.
 export function swatchFor(id) {
   const n = Number(id);
   return SWATCHES[(Number.isFinite(n) ? Math.abs(n) : 0) % SWATCHES.length];

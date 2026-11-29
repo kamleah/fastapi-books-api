@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * Header: logo, main navigation (lib/nav.js), theme toggle and login/logout.
+ */
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";

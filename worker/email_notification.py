@@ -1,3 +1,9 @@
+"""Learning module: Kafka consumer that pretends to send emails.
+
+It listens on the `notification-events` topic and prints a fake email. The producer
+is app/services/notifications.py, triggered when a book is created for an author
+who has an email address.
+"""
 import json
 import time
 

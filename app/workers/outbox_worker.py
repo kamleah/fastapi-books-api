@@ -1,3 +1,15 @@
+"""Background worker that copies database changes into Elasticsearch.
+
+It runs as its own container (`outbox-worker` in docker-compose.yml) and does
+this forever:
+  1. every few seconds, read unprocessed rows from `outbox_events`
+  2. apply each event to Elasticsearch (keyword index + semantic index)
+  3. mark it processed - or, on failure, retry later with exponential
+     back-off, and after MAX_RETRY_ATTEMPTS move it to the 'dead letter' state
+
+This is the second half of the Transactional Outbox pattern (the first half
+is in app/services/book.py). Run manually:  python -m app.workers.outbox_worker
+"""
 import logging
 import time
 from datetime import datetime, timedelta, timezone
@@ -23,6 +35,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Tuning knobs: how often to poll, how many events per cycle, retry limits.
 POLL_INTERVAL_SECONDS = 5
 BATCH_SIZE = 20
 MAX_RETRY_DELAY_SECONDS = 120
@@ -59,6 +72,8 @@ def index_semantic_payload(document_id: str, payload: dict) -> None:
         f"Description: {description}"
     )
 
+    # An embedding is a list of numbers that captures the MEANING of the text. The
+    # worker is synchronous, so `asyncio.run` runs the async Gemini call.
     vector = asyncio.run(generate_embedding(search_text))
 
     ensure_semantic_index()
@@ -84,6 +99,8 @@ def process_event(event: OutboxEvent) -> None:
     payload = event.payload
     document_id = str(event.aggregate_id)
 
+    # Route by event type. Unknown types raise an error so they are retried and
+    # eventually dead-lettered.
     if event.event_type in {"book_created", "book_updated"}:
         # Preserve the existing keyword-search index update.
         es_client.index(
@@ -132,6 +149,8 @@ def process_pending_events() -> int:
         events = db.scalars(
             select(OutboxEvent)
             .where(
+                # Pick events that: are not processed, not dead-lettered, and whose
+                # retry time has arrived.
                 OutboxEvent.processed_at.is_(None),
                 OutboxEvent.dead_lettered_at.is_(None),
                 or_(
@@ -143,6 +162,8 @@ def process_pending_events() -> int:
             .limit(BATCH_SIZE)
         ).all()
 
+        # Handle events one by one, committing after each so one bad event cannot
+        # block the others.
         for event in events:
             event_id = event.id
             event_type = event.event_type
@@ -164,6 +185,8 @@ def process_pending_events() -> int:
                     event.attempts,
                 )
 
+            # Failure path: roll back, count the attempt, store the error, then either
+            # schedule a retry or dead-letter the event.
             except Exception as exc:
                 db.rollback()
 
@@ -174,6 +197,8 @@ def process_pending_events() -> int:
                     failed_event.attempts += 1
                     failed_event.last_error = str(exc)[:4000]
 
+                    # Too many failures -> dead letter. An admin can inspect and retry
+                    # it via /api/v1/admin/outbox.
                     if failed_event.attempts >= MAX_RETRY_ATTEMPTS:
                         failed_event.dead_lettered_at = (
                             datetime.now(timezone.utc)
@@ -219,8 +244,12 @@ def process_pending_events() -> int:
 
 
 def main() -> None:
+    """Entry point: poll the outbox table forever. Errors in one cycle are logged and never
+    stop the worker.
+    """
     logger.info("Starting outbox worker")
 
+    # Infinite loop = a long-running worker process.
     while True:
         try:
             ensure_books_index()

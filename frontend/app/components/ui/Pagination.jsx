@@ -1,3 +1,7 @@
+/**
+ * Pagination: page buttons with ellipsis (1 ... 4 5 6 ... 12), previous/next and a
+ * rows-per-page selector.
+ */
 import { cn } from "@/lib/cn";
 import { ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 

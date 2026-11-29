@@ -1,3 +1,5 @@
+"""Demo endpoints for the shared database  ->  /api/shared/categories
+"""
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError

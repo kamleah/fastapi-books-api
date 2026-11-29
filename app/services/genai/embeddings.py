@@ -1,4 +1,10 @@
 
+"""Turn text into an 'embedding' using Gemini.
+
+An embedding is a long list of numbers (here 3072) that represents the MEANING
+of a text. Texts with similar meaning get vectors that point in similar
+directions, which is what makes semantic search possible.
+"""
 import os
 
 from google import genai
@@ -9,10 +15,14 @@ EMBEDDING_MODEL = os.getenv(
     "gemini-embedding-001",
 )
 
+# Must match `VECTOR_DIMENSIONS` in semantic_search.py and the Elasticsearch mapping.
 EMBEDDING_DIMENSIONS = 3072
 
 
 async def generate_embedding(text: str) -> list[float]:
+    """Return the embedding vector for `text`. Raises if the API key is missing or the vector
+    has an unexpected size.
+    """
     api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
@@ -25,6 +35,7 @@ async def generate_embedding(text: str) -> list[float]:
             model=EMBEDDING_MODEL,
             contents=text,
             config={
+                # Ask Gemini for exactly this vector size.
                 "output_dimensionality": EMBEDDING_DIMENSIONS,
             },
         )

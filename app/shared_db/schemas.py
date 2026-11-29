@@ -1,3 +1,5 @@
+"""Schemas for the shared-database demo.
+"""
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 

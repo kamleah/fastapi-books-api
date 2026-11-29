@@ -1,3 +1,4 @@
+# Kafka e-mail notification worker (learning module).
 FROM python:3.13-slim
 
 WORKDIR /app

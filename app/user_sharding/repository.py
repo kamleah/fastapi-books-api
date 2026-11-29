@@ -1,4 +1,7 @@
 
+"""User database operations: register, authenticate (Argon2 password hashes), update
+profile, change password, delete account.
+"""
 from argon2 import PasswordHasher
 from argon2.exceptions import HashingError
 from sqlalchemy import select

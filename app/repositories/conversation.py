@@ -1,4 +1,7 @@
 
+"""Database access for conversations (SQL only, no business rules). Every function filters
+by `user_id`.
+"""
 from uuid import UUID
 
 from sqlalchemy import func, select

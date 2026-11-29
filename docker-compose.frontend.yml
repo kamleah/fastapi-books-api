@@ -1,38 +1,20 @@
-# services:
-#   books-chat-ui:
-#     build:
-#       context: ./frontend
-#       dockerfile: Dockerfile
-#     container_name: books-chat-ui
-#     ports:
-#       - "3000:3000"
-#     environment:
-#       NODE_ENV: production
-#       NEXT_TELEMETRY_DISABLED: "1"
-#       FASTAPI_BASE_URL: http://api:8000
-#     depends_on:
-#       api:
-#         condition: service_started
-#     restart: unless-stopped
-
-
+# =============================================================================
+# DEVELOPMENT override for the frontend (hot reload).
+#
+# Use it together with the main file:
+#   docker compose -f docker-compose.yml -f docker-compose.frontend.yml up --build -d
+#
+# It swaps the production image for the dev Dockerfile (`npm run dev`) and mounts
+# ./frontend into the container, so saving a file refreshes the browser.
+# =============================================================================
 services:
   books-chat-ui:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: books-chat-ui
-    ports:
-      - "3000:3000"
     environment:
-      NODE_ENV: production
-      NEXT_TELEMETRY_DISABLED: "1"
-      FASTAPI_BASE_URL: http://api:8000
+      NODE_ENV: development
     volumes:
       - ./frontend:/app
       - /app/node_modules
       - /app/.next
-    depends_on:
-      api:
-        condition: service_started
-    restart: unless-stopped

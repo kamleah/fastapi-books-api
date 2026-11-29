@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * /login page: posts the form to /api/auth/login, then does a full page navigation so
+ * the new cookie is picked up.
+ */
+
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";

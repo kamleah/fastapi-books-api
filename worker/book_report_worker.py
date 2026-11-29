@@ -1,4 +1,12 @@
 
+"""Learning module: RabbitMQ worker that builds CSV reports.
+
+Flow: a message like {"job_id": "..."} arrives on the `book-report-jobs` queue -> this worker
+marks the matching `report_jobs` row 'processing', writes a CSV into /app/reports and then sets
+the status to 'completed' (or 'failed').
+
+The producer is POST /api/v1/reports/books (app/routers/reports.py).
+"""
 import csv
 import json
 import logging

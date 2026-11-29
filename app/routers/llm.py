@@ -1,3 +1,8 @@
+"""Plain Gemini chat endpoints used by the simple chat page  ->  /llm/*
+
+  POST /llm/chat          one complete answer (JSON)
+  POST /llm/chat/stream   answer streamed as NDJSON (one JSON object per line)
+"""
 import logging
 
 from fastapi import APIRouter, HTTPException
@@ -26,6 +31,7 @@ class ChatResponse(BaseModel):
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
+    """Return one complete Gemini answer."""
     try:
         answer, model = await generate_text(
             request.message,
@@ -73,6 +79,11 @@ async def chat(request: ChatRequest):
 
 @router.post("/chat/stream")
 async def chat_stream(request: ChatRequest):
+    # An async generator: every `yield` is sent to the browser immediately instead of
+    # waiting for the full answer.
+    """Stream the answer. Each line is {"text": "..."}; the stream ends with {"done": true} (or
+    {"error": ...}).
+    """
     async def generate():
         try:
             async for text_chunk in stream_text(
@@ -100,6 +111,8 @@ async def chat_stream(request: ChatRequest):
 
     return StreamingResponse(
         generate(),
+        # NDJSON = newline-delimited JSON. Easy for the frontend to parse line by line
+        # (see frontend/app/hooks/useChatStream.js).
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-cache"},
     )

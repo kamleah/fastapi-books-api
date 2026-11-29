@@ -1,9 +1,12 @@
+"""Pydantic schemas for author lists and partial updates.
+"""
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.relationship import AuthorResponse
 
 
 class PaginatedAuthorsResponse(BaseModel):
+    """Envelope for a page of authors: the items plus paging info the UI needs to draw page buttons."""
     items: list[AuthorResponse]
     total: int
     page: int
@@ -12,6 +15,7 @@ class PaginatedAuthorsResponse(BaseModel):
 
 
 class AuthorUpdate(BaseModel):
+    """Body of a partial update. Every field is optional; only the fields the client sends are changed."""
     name: str | None = Field(
         default=None,
         min_length=1,

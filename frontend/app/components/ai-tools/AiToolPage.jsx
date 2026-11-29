@@ -1,5 +1,12 @@
 "use client";
 
+/**
+ * AiToolPage: one component that renders all the /ai-tools/* pages.
+ *
+ * `tool` picks an entry from TOOL_META (endpoint + description). Each tool simply calls a /genai/* endpoint
+ * through the proxy and prints the result - a good place to see how every AI endpoint is called.
+ */
+
 import Link from "next/link";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";

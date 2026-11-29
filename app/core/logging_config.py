@@ -1,3 +1,8 @@
+"""Logging setup. Call `setup_logging()` once at startup.
+
+Set the LOG_LEVEL environment variable (DEBUG, INFO, WARNING, ERROR) to
+control how chatty the application is.
+"""
 import logging
 import os
 

@@ -1,13 +1,25 @@
 
+"""Semantic (vector) search over books using Elasticsearch `dense_vector` + kNN.
+
+Keyword search matches WORDS; semantic search matches MEANING, so
+"stories about wizards at school" can find Harry Potter even if those words
+are not in the title.
+
+Flow:  book text -> embedding (Gemini) -> stored in ES   (indexing)
+       query text -> embedding (Gemini) -> nearest vectors in ES   (searching)
+"""
 from app.core.elasticsearch import es_client
 from app.models.book import Book
 from app.services.genai.embeddings import generate_embedding
 
 SEMANTIC_BOOKS_INDEX = "books_semantic"
+# Size of each embedding. Changing the embedding model usually means changing this and
+# re-indexing everything.
 VECTOR_DIMENSIONS = 3072
 
 
 def ensure_semantic_index() -> None:
+    """Create the `books_semantic` index (with a cosine-similarity vector field) if it does not exist."""
     if es_client.indices.exists(index=SEMANTIC_BOOKS_INDEX):
         return
 
@@ -26,6 +38,8 @@ def ensure_semantic_index() -> None:
                     "type": "dense_vector",
                     "dims": VECTOR_DIMENSIONS,
                     "index": True,
+                    # Cosine similarity compares the DIRECTION of two vectors (1.0 =
+                    # identical meaning).
                     "similarity": "cosine",
                 },
             }
@@ -34,6 +48,7 @@ def ensure_semantic_index() -> None:
 
 
 async def index_book_semantically(book: Book) -> None:
+    """Embed one book's title/author/ISBN/description and store it in the semantic index."""
     ensure_semantic_index()
 
     author_name = book.author.name if book.author else "Unknown author"
@@ -69,6 +84,7 @@ async def semantic_search_books(
     query: str,
     size: int = 10,
 ) -> dict:
+    """Embed the query and return the `size` nearest books, each with a similarity `score`."""
     ensure_semantic_index()
 
     query_vector = await generate_embedding(query)
@@ -80,6 +96,8 @@ async def semantic_search_books(
             "field": "embedding",
             "query_vector": query_vector,
             "k": size,
+            # kNN is approximate: ES checks this many candidates per shard, then keeps
+            # the best `k`. More candidates = slower but more accurate.
             "num_candidates": max(size * 10, 100),
         },
         source=[

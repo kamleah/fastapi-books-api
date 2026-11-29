@@ -1,5 +1,13 @@
+"""Hooks called after a book is created.
+
+`publish_book_created` logs; `publish_book_creation_email` publishes a Kafka event
+that the email-worker consumes. Add new side effects (webhooks, metrics) here.
+Search indexing does not happen here - see app/workers/outbox_worker.py.
+"""
 import logging
 from typing import Any
+
+from app.services.notifications import send_email_notification
 
 logger = logging.getLogger(__name__)
 
@@ -23,13 +31,23 @@ def publish_book_creation_email(
     author_email: str | None,
 ) -> None:
     """
-    Compatibility hook for book-creation email notifications.
+    Notify the author by email (through Kafka) that their book was created.
 
-    Email delivery is not configured in the restored source.
+    The email-worker container consumes the event. Failures are logged and ignored
+    (see app/services/notifications.py), so they never break book creation.
     """
-    logger.info(
-        "Book-creation email notification skipped: "
-        "book_id=%s, recipient_configured=%s",
-        getattr(book, "id", None),
-        bool(author_email),
+    if not author_email:
+        logger.info(
+            "Book-creation email skipped: author has no email (book_id=%s)",
+            getattr(book, "id", None),
+        )
+        return
+
+    send_email_notification(
+        to=author_email,
+        subject=f"Your book '{getattr(book, 'title', '')}' was added",
+        body=(
+            f"Hello! Your book '{getattr(book, 'title', '')}' "
+            f"(ISBN {getattr(book, 'isbn', '')}) has been added to the catalogue."
+        ),
     )

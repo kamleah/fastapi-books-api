@@ -1,5 +1,13 @@
 "use client";
 
+/**
+ * useResource: loads a list from the API and exposes create / update / remove.
+ *
+ * A 'hook' is a reusable function that holds React state. This one is the data layer
+ * for the Books and Authors pages: it fetches one page of records, keeps loading/error
+ * state, and re-fetches after every change.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 import { request } from "@/lib/api";
 
@@ -7,6 +15,8 @@ import { request } from "@/lib/api";
  * Accept both legacy FastAPI list responses and paginated envelopes such as
  * { items: [...], total: 42, page: 1, page_size: 10 }.
  */
+// The backend returns {items, total, page, ...}. This accepts that shape (and a plain
+// array) and always returns the same structure for the UI.
 function normalizeListResponse(payload, requestedPage, requestedPageSize) {
   if (Array.isArray(payload)) {
     // Older backend versions return every row as a plain array. The UI keeps
@@ -40,6 +50,7 @@ function normalizeListResponse(payload, requestedPage, requestedPageSize) {
   throw new Error("Unexpected list response. Expected an array or a paginated response with items and total.");
 }
 
+// Builds ?page=..&page_size=.. and calls the API.
 async function fetchList(endpoint, page, pageSize, signal) {
   const url = new URL(endpoint, typeof window === "undefined" ? "http://localhost" : window.location.origin);
   url.searchParams.set("page", String(page));
@@ -49,6 +60,7 @@ async function fetchList(endpoint, page, pageSize, signal) {
 }
 
 /** CRUD state for one resource endpoint. Page and page_size are sent on every list fetch. */
+// `endpoint` = null disables fetching (used when a page does not need the list).
 export function useResource(endpoint, page = 1, pageSize = 10) {
   const [records, setRecords] = useState([]);
   const [total, setTotal] = useState(0);
@@ -73,6 +85,8 @@ export function useResource(endpoint, page = 1, pageSize = 10) {
       setLoading(false);
       return undefined;
     }
+    // If page/pageSize changes while a request is still running, the cleanup below
+    // aborts the old request so a slow response cannot overwrite newer data.
     const controller = new AbortController();
     setLoading(true);
     load(controller.signal)
@@ -99,6 +113,7 @@ export function useResource(endpoint, page = 1, pageSize = 10) {
   }, [endpoint, load]);
 
   // Mutations throw on failure so forms can show a useful error to the user.
+  // Mutations reload the list afterwards, so the table always shows the server's truth.
   const create = useCallback(async (payload) => {
     await request(endpoint, { method: "POST", body: payload });
     await reload();

@@ -1,5 +1,15 @@
 "use client";
 
+/**
+ * useBookAgentChat: all state and actions for the Book Agent chat (home page).
+ *
+ *   * conversations   - the sidebar list from GET /api/v1/conversations
+ *   * messages        - the open conversation
+ *   * send            - POSTs to /api/agents/book/chat/stream and appends the answer as it streams in (SSE)
+ *
+ * Needs a logged-in user (JWT cookie). The Next.js route adds the token server-side.
+ */
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request } from "@/lib/api";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat";
@@ -27,9 +37,12 @@ export function useBookAgentChat() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // A counter that lets us ignore responses from outdated requests (for example when
+  // the user clicks another conversation quickly).
   const requestVersion = useRef(0);
   const activeStreamRef = useRef(null);
 
+  // Open a conversation: abort any running stream, then load its saved messages.
   const selectConversation = useCallback(async (id) => {
     if (!id) return;
     activeStreamRef.current?.abort();

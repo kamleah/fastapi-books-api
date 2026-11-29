@@ -1,5 +1,9 @@
  "use client";
 
+/**
+ * /search page: keyword search (GET /api/v1/search) over Elasticsearch.
+ */
+
 import { useState } from "react";
 
 export default function SearchPage() {

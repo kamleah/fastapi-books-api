@@ -1,3 +1,20 @@
+# =============================================================================
+# Books AI Platform - full stack (backend + frontend + infrastructure)
+#
+#   docker compose up --build -d      build everything and start it
+#   docker compose down               stop (keeps data volumes)
+#
+# Services at a glance
+#   books-chat-ui  Next.js frontend                      http://localhost:3000
+#   api            FastAPI backend (Swagger at /docs)    http://localhost:8000
+#   db-init        one-shot job: creates all DB tables, then exits
+#   outbox-worker  copies DB changes into Elasticsearch
+#   postgres       main database (+ 3 tenant shards, 1 shared DB, 3 user shards)
+#   elasticsearch  keyword + vector search
+#   rabbitmq / report-worker   report job queue (learning module)
+#   kafka / email-worker       notification events (learning module)
+#   redis          cache (reserved for future use)
+# =============================================================================
 services:
   api:
     env_file:
@@ -7,6 +24,17 @@ services:
       dockerfile: Dockerfile
 
     container_name: books-api
+
+    # Development command: --reload restarts the server when ./app changes.
+    # (The image itself starts WITHOUT --reload so it is production-safe.)
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
     ports:
       - "8000:8000"
@@ -66,7 +94,78 @@ services:
         condition: service_healthy
       user-shard-2:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
 
+
+  # ---------------------------------------------------------------------------
+  # Frontend (Next.js, production build). Talks to the API over the Compose
+  # network, so the backend hostname is the service name "api".
+  # For hot-reload development use docker-compose.frontend.yml (see README).
+  # ---------------------------------------------------------------------------
+  books-chat-ui:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    container_name: books-chat-ui
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      FASTAPI_BASE_URL: http://api:8000
+      FASTAPI_LOGIN_PATH: /api/users/login
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # One-shot setup job: runs Alembic migrations for the main database and
+  # creates the tables of the shard / shared / user databases, then exits.
+  # Safe to run again (it only creates what is missing).
+  # ---------------------------------------------------------------------------
+  db-init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: books-db-init
+    command:
+      - sh
+      - -c
+      - >
+        alembic upgrade head &&
+        python -m app.user_sharding.init_db &&
+        python -m app.sharding.init_db &&
+        python -m app.shared_db.init_db
+    environment:
+      PYTHONPATH: /app
+      DATABASE_URL: postgresql+psycopg://books_user:books_password@postgres:5432/books_db
+      SHARD_0_DATABASE_URL: postgresql+psycopg://shard_user:shard_password@shard-0:5432/shard_db
+      SHARD_1_DATABASE_URL: postgresql+psycopg://shard_user:shard_password@shard-1:5432/shard_db
+      SHARD_2_DATABASE_URL: postgresql+psycopg://shard_user:shard_password@shard-2:5432/shard_db
+      SHARED_DATABASE_URL: postgresql+psycopg://shared_user:shared_password@shared-postgres:5432/shared_db
+      USER_SHARD_0_DATABASE_URL: postgresql+psycopg://users_user:users_password@user-shard-0:5432/users_db
+      USER_SHARD_1_DATABASE_URL: postgresql+psycopg://users_user:users_password@user-shard-1:5432/users_db
+      USER_SHARD_2_DATABASE_URL: postgresql+psycopg://users_user:users_password@user-shard-2:5432/users_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+      shard-0:
+        condition: service_healthy
+      shard-1:
+        condition: service_healthy
+      shard-2:
+        condition: service_healthy
+      shared-postgres:
+        condition: service_healthy
+      user-shard-0:
+        condition: service_healthy
+      user-shard-1:
+        condition: service_healthy
+      user-shard-2:
+        condition: service_healthy
+    restart: "no"
 
   postgres:
     image: postgres:16
@@ -83,6 +182,11 @@ services:
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U books_user -d books_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   redis:
     image: redis:7-alpine
@@ -161,7 +265,7 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
       RABBITMQ_USER: appuser
-      RABBITMQ_PASSWORD: devpassword
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-devpassword}
       DATABASE_URL: postgresql+psycopg://books_user:books_password@postgres:5432/books_db
       REPORTS_DIR: /app/reports
     volumes:
@@ -206,6 +310,8 @@ services:
       PYTHONPATH: /app
       DATABASE_URL: postgresql+psycopg://books_user:books_password@postgres:5432/books_db
       ELASTICSEARCH_URL: http://elasticsearch:9200
+      # Needed to create embeddings for the semantic index.
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
 
     depends_on:
       postgres:

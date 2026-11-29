@@ -1,3 +1,7 @@
+/**
+ * ResourceTable: renders the rows (desktop table / mobile cards), sortable column
+ * headers and edit/delete buttons.
+ */
 import { cn } from "@/lib/cn";
 import { swatchFor } from "@/lib/resources";
 import { EditIcon, SortIcon, TrashIcon } from "@/components/ui/Icons";

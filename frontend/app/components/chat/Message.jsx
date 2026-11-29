@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * Message: one chat bubble. AI answers are rendered as Markdown; includes a copy
+ * button and a 'thinking' animation.
+ */
+
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";

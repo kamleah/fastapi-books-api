@@ -1,4 +1,9 @@
 
+"""Demo endpoints for tenant sharding  ->  /api/sharding/*
+
+Pass the tenant as a query parameter (`?tenant_id=1`); the request is routed to that tenant's
+shard. `GET /api/sharding/debug/shards` shows how the data is spread across the shards.
+"""
 from fastapi import APIRouter, HTTPException, Query, Path
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError

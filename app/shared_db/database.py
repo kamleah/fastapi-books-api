@@ -1,4 +1,7 @@
 
+"""Learning module: a SHARED database used by all tenants for reference data
+(for example categories). Compare with app/sharding where data is split by tenant.
+"""
 import os
 from collections.abc import Generator
 

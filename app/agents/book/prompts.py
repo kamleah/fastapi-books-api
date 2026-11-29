@@ -1,4 +1,10 @@
 
+"""Prompts for the Book Agent.
+
+The system prompt is the agent's 'job description': what it may do, which
+tools to use and what it must never do. Editing this text is the easiest way
+to change how the agent behaves.
+"""
 BOOK_AGENT_SYSTEM_PROMPT = """
 You are the Book Agent for a Books and Authors Management System.
 

@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * ChatPanel: the chat UI on the home page (conversation sidebar, message list, input).
+ * State comes from useChat().
+ */
+
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { MAX_MESSAGE_LENGTH } from "@/lib/chat";

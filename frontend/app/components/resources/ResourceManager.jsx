@@ -1,5 +1,12 @@
 "use client";
 
+/**
+ * ResourceManager: one generic CRUD page (search, sort, paginate, add, edit, delete).
+ *
+ * Used by app/books/page.jsx and app/authors/page.jsx:  <ResourceManager type="books" />
+ * What it shows is described by lib/resources.js; data comes from hooks/useResource.js.
+ */
+
 import { useCallback, useMemo, useRef, useState } from "react";
 import { PAGE_SIZES, RESOURCES } from "@/lib/resources";
 import { useResource } from "@/hooks/useResource";
@@ -19,11 +26,13 @@ function compare(a, b) {
 
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
+// `type` selects the config ("books" or "authors").
 export default function ResourceManager({ type }) {
   const cfg = RESOURCES[type];
   const toast = useToast();
   const cardRef = useRef(null);
 
+  // UI state: search text, current page, rows per page.
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -51,6 +60,7 @@ export default function ResourceManager({ type }) {
     [authorName],
   );
 
+  // `useMemo` recomputes only when its inputs change. Step 1: filter rows by the search text.
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return records;
@@ -61,6 +71,7 @@ export default function ResourceManager({ type }) {
     });
   }, [records, search, cfg.searchKeys, type, authorName]);
 
+  // Step 2: sort the filtered rows.
   const sorted = useMemo(() => {
     const column = cfg.columns.find((c) => c.key === sort.key);
     if (!column) return filtered;
@@ -68,6 +79,7 @@ export default function ResourceManager({ type }) {
     return [...filtered].sort((a, b) => direction * compare(sortValue(a, column), sortValue(b, column)));
   }, [filtered, sort, cfg.columns, sortValue]);
 
+  // Step 3: pagination. If the API paginates, trust its total; otherwise slice the array here.
   const totalForPagination = serverPaginated ? apiTotal : sorted.length;
   const pageCount = Math.max(1, Math.ceil(totalForPagination / pageSize));
   const safePage = Math.min(page, pageCount);
@@ -89,6 +101,7 @@ export default function ResourceManager({ type }) {
     setPage(1);
   }
 
+  // Called by the form dialog: PATCH when editing an existing record, POST when adding a new one.
   async function handleSubmit(payload) {
     if (form.record) {
       await update(form.record.id, payload);
@@ -100,6 +113,7 @@ export default function ResourceManager({ type }) {
     setForm(null);
   }
 
+  // Delete after the user confirms in the dialog; show a success or error toast.
   async function confirmDelete() {
     setDeleteBusy(true);
     try {

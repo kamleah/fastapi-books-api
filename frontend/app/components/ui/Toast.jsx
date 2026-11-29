@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * Toast: small pop-up notifications. `const toast = useToast(); toast.success("Saved")`.
+ */
+
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { AlertIcon, CheckIcon, CloseIcon } from "./Icons";

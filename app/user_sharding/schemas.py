@@ -1,4 +1,6 @@
 
+"""Request/response schemas for registration, login and profile endpoints.
+"""
 from datetime import datetime
 from uuid import UUID
 

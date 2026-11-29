@@ -1,3 +1,16 @@
+"""Gemini-powered endpoints  ->  /genai/*
+
+  POST /genai/chat                       plain chat with Gemini
+  POST /genai/summarize                  summarise text you send
+  GET  /genai/books/{id}/summary         overview of one book (metadata only)
+  GET  /genai/books/{id}/structured-analysis   same, but returned as typed JSON
+  POST /genai/books/index-embeddings     build the vector (semantic) index
+  GET  /genai/semantic-search?q=...      search by MEANING, not keywords
+  POST /genai/rag                        ask a question, answered from your catalogue
+
+RAG = Retrieval-Augmented Generation: first RETRIEVE the most relevant books
+(vector search), then ask Gemini to ANSWER using only those books as context.
+"""
 import logging
 
 from fastapi import APIRouter, HTTPException, status
@@ -47,6 +60,9 @@ router = APIRouter(
 async def genai_chat(
     request: GenAIChatRequest,
 ) -> GenAIChatResponse:
+    """Chat with Gemini. Provider failures are mapped to clear HTTP codes (504 timeout, 503
+    unavailable, 502 other).
+    """
     try:
         response, model = await chat(request.message)
 
@@ -62,6 +78,7 @@ async def genai_chat(
             detail="The AI request timed out. Please try again.",
         ) from exc
 
+    # Translate the AI provider's errors into HTTP status codes the frontend can understand.
     except errors.ServerError as exc:
         if exc.code == 504:
             raise HTTPException(
@@ -96,6 +113,7 @@ async def genai_chat(
 async def genai_summarize(
     request: GenAISummarizeRequest,
 ) -> GenAISummarizeResponse:
+    """Summarise the text in the request body."""
     try:
         summary, model = await summarize(request.text)
 
@@ -143,6 +161,10 @@ async def genai_book_summary(
     book_id: int,
     db: Session = Depends(get_db),
 ):
+    # Load the book from PostgreSQL first; the AI only sees what we choose to send.
+    """Short overview of one book. Only metadata (title, author, ISBN, price) is sent to the AI
+    - never invented plot details.
+    """
     book = db.query(Book).filter(Book.id == book_id).first()
 
     if book is None:
@@ -157,6 +179,7 @@ async def genai_book_summary(
         "isbn": book.isbn,
         "price": str(book.price),
         "author": book.author.name if book.author else None,
+        # We do not store book text, so we tell the model so it does not make up a plot.
         "content_available": False,
     }
 
@@ -188,6 +211,9 @@ async def structured_book_analysis(
     book_id: int,
     db: Session = Depends(get_db),
 ):
+    """Same idea as the summary, but Gemini must answer in a fixed JSON schema (see
+    schemas/genai_structured.py).
+    """
     book = db.query(Book).filter(Book.id == book_id).first()
 
     if book is None:
@@ -240,10 +266,14 @@ async def structured_book_analysis(
 async def index_book_embeddings(
     db: Session = Depends(get_db),
 ):
+    """Create an embedding for EVERY book and store it in the `books_semantic` index. Slow (one
+    Gemini call per book) - run it after seeding data.
+    """
     books = db.scalars(
         select(Book)
         .options(joinedload(Book.author))
         .order_by(Book.id)
+    # `.unique()` is required when using joinedload on a collection-style join.
     ).unique().all()
 
     indexed = 0
@@ -264,6 +294,7 @@ async def genai_semantic_search(
     q: str = Query(min_length=1, max_length=500),
     size: int = Query(default=10, ge=1, le=50),
 ):
+    """Find the books whose meaning is closest to the query text."""
     try:
         return await semantic_search_books(query=q, size=size)
     except Exception as exc:
@@ -276,6 +307,9 @@ async def genai_semantic_search(
 
 @router.post("/rag")
 async def genai_rag(request: GenAIRAGRequest):
+    """Answer a question using only books retrieved from the catalogue. Returns the answer plus
+    the source books used.
+    """
     question = request.question.strip()
 
     if not question:

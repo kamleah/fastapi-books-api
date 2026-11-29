@@ -1,3 +1,9 @@
+/**
+ * Streaming proxy for the simple Gemini chat:  POST /api/chat/stream -> FastAPI /llm/chat/stream
+ *
+ * Validates the message, forwards it, and passes the NDJSON stream straight through
+ * (no buffering).
+ */
 import { cookies } from "next/headers";
 
 export const runtime = "nodejs";
@@ -72,12 +78,14 @@ export async function POST(request) {
     return Response.json({ error: "FastAPI returned no response stream." }, { status: 502 });
   }
 
+  // Returning `upstream.body` lets the browser receive text while Gemini is still generating it.
   // Pass the original stream through instead of buffering the full response.
   return new Response(upstream.body, {
     status: upstream.status,
     headers: {
       "Content-Type": upstream.headers.get("content-type") || "application/x-ndjson",
       "Cache-Control": "no-cache, no-transform",
+      // Tells reverse proxies such as nginx not to buffer the stream.
       "X-Accel-Buffering": "no",
     },
   });

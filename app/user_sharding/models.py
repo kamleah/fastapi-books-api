@@ -1,4 +1,6 @@
 
+"""User table (id, email, full name, password hash) stored on the user shards.
+"""
 import uuid
 
 from sqlalchemy import DateTime, String, func

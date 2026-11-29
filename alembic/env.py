@@ -1,3 +1,8 @@
+"""Alembic environment: tells Alembic which database to migrate and which models to read.
+
+Alembic = version control for your database schema. Each file in alembic/versions
+is one migration. Apply them with `alembic upgrade head`.
+"""
 from pathlib import Path
 import sys
 

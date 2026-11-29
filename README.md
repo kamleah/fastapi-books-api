@@ -1,562 +1,343 @@
+<div align="center">
+
 # Books AI Platform
 
-A full-stack book and author management platform built with **FastAPI, PostgreSQL, MCP, LangGraph, Gemini, and Next.js**. The project combines a REST API, an MCP server for structured book-catalog operations, and a conversational Book Agent with persistent conversation state and Server-Sent Events (SSE) streaming.
+**A full-stack Books & Authors catalogue with keyword search, semantic search, RAG and an AI Book Agent.**
 
-> **Project status:** This repository brings together a working Books & Authors API, an authenticated MCP integration, and a LangGraph-based Book Agent. Some infrastructure modules (such as event brokers, report workers, search, and sharding examples) are learning/extension components and should be validated independently before production use.
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Elasticsearch](https://img.shields.io/badge/Elasticsearch-8.17-005571?logo=elasticsearch&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-28%20passing-brightgreen)
 
-## Suggested GitHub repository name
+[Quick start](#quick-start) · [Architecture](#architecture) · [Commands](#docker-commands) · [API](#api-reference) · [Testing](#testing) · [Troubleshooting](#troubleshooting)
 
-**`books-ai-platform`**
-
-Suggested repository description:
-
-> Full-stack Books & Authors platform with FastAPI, PostgreSQL, MCP tools, a LangGraph + Gemini AI Book Agent, SSE chat streaming, and a Next.js frontend.
-
-Suggested GitHub topics:
-
-`fastapi` `python` `postgresql` `langgraph` `langchain` `model-context-protocol` `mcp` `gemini` `nextjs` `react` `docker-compose` `ai-agent` `sse`
+</div>
 
 ---
 
-## Contents
+## Overview
 
-- [Highlights](#highlights)
-- [Architecture](#architecture)
-- [Technology stack](#technology-stack)
-- [Repository structure](#repository-structure)
-- [Prerequisites](#prerequisites)
-- [Configuration](#configuration)
-- [Run with Docker Compose](#run-with-docker-compose)
-- [Run the backend locally](#run-the-backend-locally)
-- [Run the frontend locally](#run-the-frontend-locally)
-- [API overview](#api-overview)
-- [Book Agent and conversation memory](#book-agent-and-conversation-memory)
-- [MCP integration](#mcp-integration)
-- [Database migrations](#database-migrations)
-- [Useful Docker commands](#useful-docker-commands)
-- [Troubleshooting](#troubleshooting)
-- [Security notes](#security-notes)
-- [Roadmap](#roadmap)
+Books AI Platform is a production-style reference project that shows how modern backend and AI pieces fit together. It is heavily commented, so it doubles as a **learning resource**.
 
-## Highlights
-
-### Books & Authors REST API
-- FastAPI application with modular routers, schemas, services, repositories, and SQLAlchemy models.
-- Book and author operations with request validation and pagination.
-- PostgreSQL persistence and Alembic database migrations.
-- JWT-based authentication components are included in the project.
-
-### MCP server
-- Exposes book-catalog capabilities as Model Context Protocol tools.
-- Provides tools for catalog search, retrieving books, listing authors, and author operations.
-- Includes operational tools such as MCP ping and database connectivity checks.
-- Includes examples for progress reporting, cancellation, notifications, resources, client roots, and MCP sampling.
-
-### AI Book Agent
-- LangGraph ReAct agent powered by a Gemini chat model.
-- Uses MCP tools to retrieve book-catalog information.
-- Authenticated requests use the caller's access token when accessing protected backend capabilities.
-- PostgreSQL-backed LangGraph checkpoints preserve conversation context across requests.
-- Conversation ownership and archived-conversation checks are enforced by the conversation API flow.
-- Supports regular JSON chat and progressive SSE token streaming.
-
-### Next.js frontend
-- Existing Next.js App Router application for the Books AI experience.
-- Login and session routes are included.
-- Book Agent chat UI supports streaming responses through a Next.js API route.
-- Frontend server-side API proxy communicates with the FastAPI service.
-
-### Additional backend learning modules
-The codebase also contains modules for Elasticsearch search, Gemini-powered generation and retrieval, Redis, Kafka notification scaffolding, RabbitMQ report processing, transactional outbox processing, and shared/user-sharding examples. Treat these as independently testable modules rather than assuming every optional integration is enabled in every deployment.
+| Capability | Technology |
+|---|---|
+| REST API with validation, pagination, filtering, sorting | FastAPI, Pydantic, SQLAlchemy 2, Alembic |
+| Reliable search sync (transactional outbox, retries, dead letters) | PostgreSQL + background worker |
+| Keyword search (typo tolerant) and vector search | Elasticsearch 8 |
+| Chat, summaries, structured output, RAG, embeddings | Google Gemini |
+| Conversational **Book Agent** with persistent memory and streaming | LangGraph, MCP, Server-Sent Events |
+| JWT authentication (Argon2 password hashing) | python-jose, argon2-cffi |
+| Modern UI: chat, CRUD tables, AI tools, dark mode | Next.js App Router, React 19, Tailwind CSS 4 |
+| Async jobs and events | RabbitMQ (CSV reports), Kafka (notifications) |
+| Learning modules | Database sharding, shared database, user sharding |
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    U[User / Browser] --> FE[Next.js Frontend]
-    FE -->|Login / API proxy / SSE| API[FastAPI REST API]
-    API --> AUTH[JWT Authentication]
-    API --> DB[(PostgreSQL)]
-    API --> CONV[Conversation Service]
-    CONV --> CP[(PostgreSQL LangGraph Checkpoints)]
-    API --> AGENT[LangGraph Book Agent]
-    AGENT --> GEMINI[Gemini Model]
-    AGENT --> MCP[MCP Client]
-    MCP --> MCPS[MCP Server]
-    MCPS --> BOOKS[Book & Author Services]
-    BOOKS --> DB
+flowchart TB
+    user([Browser])
+
+    subgraph FE["books-chat-ui - Next.js :3000"]
+        pages["Pages and components"]
+        proxy["Server routes: API proxy,<br/>login cookie, SSE proxy"]
+    end
+
+    subgraph BE["api - FastAPI :8000"]
+        rest["REST: books, authors,<br/>search, reports, users"]
+        genai["GenAI: chat, RAG,<br/>semantic search"]
+        agent["Book Agent<br/>LangGraph"]
+        mcp["MCP server /mcp"]
+    end
+
+    pg[("PostgreSQL")]
+    es[("Elasticsearch")]
+    gemini(["Gemini API"])
+    rmq{{"RabbitMQ"}}
+    kafka{{"Kafka"}}
+
+    subgraph W["Workers"]
+        ow["outbox-worker"]
+        rw["report-worker"]
+        ew["email-worker"]
+    end
+
+    user --> pages --> proxy
+    proxy -->|"Bearer JWT from HTTP-only cookie"| rest
+    proxy --> genai
+    proxy -->|"SSE stream"| agent
+    rest --> pg
+    rest --> es
+    genai --> es
+    genai --> gemini
+    agent --> gemini
+    agent -->|"tool calls"| mcp --> pg
+    pg -. "outbox_events" .-> ow --> es
+    rest --> rmq --> rw --> pg
+    rest --> kafka --> ew
 ```
 
-### Chat request flow
+**Backend layering** - every feature follows the same path:
 
-1. The user signs in through the frontend.
-2. The frontend sends an authenticated chat request to the FastAPI streaming endpoint.
-3. FastAPI validates the user and conversation access.
-4. The LangGraph Book Agent receives the message and uses the Gemini model.
-5. When catalog information is needed, the agent invokes the available MCP tools.
-6. Conversation state is stored through the PostgreSQL checkpointer.
-7. The API streams text chunks to the frontend using Server-Sent Events.
+```mermaid
+flowchart LR
+    A([HTTP]) --> B["Router<br/>validate + HTTP errors"] --> C["Service<br/>business rules + transactions"] --> D["Repository<br/>SQL only"] --> E["Model"] --> F[("PostgreSQL")]
+```
 
-## Technology stack
+**Create-a-book flow** (transactional outbox keeps search consistent even if Elasticsearch is down):
 
-| Area | Technologies |
+```mermaid
+sequenceDiagram
+    actor C as Client
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    participant W as outbox-worker
+    participant ES as Elasticsearch
+    C->>API: POST /api/v1/books
+    rect rgb(235, 245, 255)
+    API->>DB: INSERT book + INSERT outbox_event (one transaction)
+    end
+    API-->>C: 201 Created
+    loop every 5 s
+        W->>DB: read pending events
+        W->>ES: update keyword + vector index
+        W->>DB: mark processed (or retry with back-off)
+    end
+```
+
+The complete set of diagrams (data model, login and proxy, RAG, Book Agent with MCP and SSE, report jobs, Kafka notifications, container start-up order, design decisions) is in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+## Quick start
+
+**Requirements:** Docker Desktop with Compose v2 (give it **6 GB RAM or more**; the stack runs ~18 containers) and a free [Gemini API key](https://aistudio.google.com/apikey).
+
+```bash
+# 1. Configure
+cp .env.example .env
+#    edit .env -> set JWT_SECRET_KEY, ADMIN_API_KEY, GEMINI_API_KEY
+#    (generate secrets with:  openssl rand -hex 32)
+
+# 2. Build backend + frontend + workers and start everything
+docker compose up --build -d
+
+# 3. Wait until it is healthy (the one-time db-init job must show "Exited (0)")
+docker compose ps
+```
+
+| Service | URL |
 |---|---|
-| Backend API | Python, FastAPI, Uvicorn |
-| ORM / database | SQLAlchemy, PostgreSQL, Psycopg |
-| Migrations | Alembic |
-| Authentication | JWT components, Argon2 password hashing |
-| AI model | Google Gemini |
-| Agent orchestration | LangChain, LangGraph |
-| Tool integration | Model Context Protocol (MCP) |
-| Agent persistence | LangGraph PostgreSQL checkpointer |
-| Frontend | Next.js App Router, React |
-| Streaming | Server-Sent Events (SSE) |
-| Infrastructure | Docker, Docker Compose |
-| Optional modules | Elasticsearch, Redis, Kafka, RabbitMQ |
+| Frontend | http://localhost:3000 |
+| API docs (Swagger UI) | http://localhost:8000/docs |
+| Health check | http://localhost:8000/health |
+| RabbitMQ management | http://localhost:15672 (user `appuser`) |
+| Elasticsearch | http://localhost:9200 |
 
-The exact package versions are defined in the backend dependency files and frontend `package.json`.
+The `db-init` service creates every table automatically (Alembic migrations plus shard and user tables), so no manual migration is needed.
 
-## Repository structure
+### First run
 
-The main folders are organized around backend responsibilities and the frontend application. The exact contents may evolve as the project develops.
+```bash
+# Create a user (needed for login and the Book Agent)
+curl -X POST http://localhost:8000/api/users/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"me@example.com","password":"StrongPass123","full_name":"Me Learner"}'
 
-```text
-.
-├── app/
-│   ├── agents/
-│   │   ├── book/              # Book Agent, prompt, and MCP-backed tools
-│   │   └── llm/               # Gemini model configuration
-│   ├── core/                  # Settings, database, and shared infrastructure
-│   ├── mcp_client/            # MCP client integration and test client
-│   ├── mcp_server/            # MCP server and authentication middleware
-│   ├── models/                # SQLAlchemy models
-│   ├── repositories/          # Database access layer
-│   ├── routers/               # FastAPI route modules
-│   ├── schemas/               # Pydantic request/response schemas
-│   ├── services/              # Business logic and conversation services
-│   └── main.py                # FastAPI application entry point
-├── alembic/                   # Database migration scripts
-├── frontend/                  # Next.js frontend
-├── scripts/                   # Project scripts
-├── worker/                    # Background worker modules, if present
-├── reports/                   # Generated report output, if configured
-├── docker-compose.yml         # Main Docker Compose configuration
-├── Dockerfile                 # Backend image
-├── requirements.txt           # Python dependencies (if used by this checkout)
-└── README.md
+# Load 100 sample authors and books (run once)
+docker compose exec -T api python - < seed_100.py
+
+# Build the keyword index and the semantic (vector) index
+docker compose exec api python -m scripts.reindex_books
+curl -X POST http://localhost:8000/genai/books/index-embeddings
 ```
 
-> The tree is representative of the current application layout. Keep it synchronized with the actual files when adding or moving modules.
+Open http://localhost:3000/login, sign in, then try **Books**, **Search**, **AI Tools -> Ask Your Library (RAG)** and the chat on the home page.
 
-## Prerequisites
+> Books you create later through the API or UI are indexed automatically by the outbox worker. The commands above are only needed for data inserted directly into the database, such as the seed script.
 
-For the Docker-based setup:
+A `Makefile` wraps the common commands: run `make help`.
 
-- Docker Desktop with Docker Compose v2.
-- A Google Gemini API key for AI chat.
-- Environment values for the database, JWT signing, and any enabled optional services.
+## Docker commands
 
-For local development:
+All commands run from the repository root.
 
-- Python version compatible with the backend dependencies (the current development environment has used Python 3.13).
-- Node.js version compatible with the frontend package.
-- PostgreSQL, unless using the Compose database service.
+| Goal | Command |
+|---|---|
+| Build **everything** (backend, frontend, workers) | `docker compose build` |
+| Build **only the backend** | `docker compose build api` |
+| Build **only the frontend** | `docker compose build books-chat-ui` |
+| Build and start everything | `docker compose up --build -d` |
+| Rebuild without cache | `docker compose build --no-cache` |
+| Frontend with hot reload | `docker compose -f docker-compose.yml -f docker-compose.frontend.yml up --build -d` |
+| Show status | `docker compose ps` |
+| Follow logs | `docker compose logs -f api` / `books-chat-ui` / `outbox-worker` |
+| Shell in the backend | `docker compose exec api bash` |
+| Stop (keep data) | `docker compose down` |
+| Stop and **delete all data** | `docker compose down -v` |
+
+Without Compose:
+
+```bash
+docker build -t books-api -f Dockerfile .
+docker build -t books-ui  -f frontend/Dockerfile.prod ./frontend
+```
+
+Database migrations after changing a model:
+
+```bash
+docker compose exec api alembic revision --autogenerate -m "describe the change"
+docker compose exec api alembic upgrade head
+```
 
 ## Configuration
 
-Create a local environment file from the example if one exists:
+Copy `.env.example` to `.env`. Never commit `.env`.
 
-```bash
-cp .env.example .env
-```
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET_KEY` | **yes** | Signs login tokens. The API refuses to start without it. |
+| `ADMIN_API_KEY` | **yes** | Protects admin endpoints (`/api/v1/admin/outbox`). Compose refuses to start without it. |
+| `GEMINI_API_KEY` | for AI features | Google Gemini access (chat, RAG, embeddings, agent). |
+| `GEMINI_MODEL` | no | Chat model for the whole app. Default `gemini-2.5-flash`. |
+| `GEMINI_EMBEDDING_MODEL` | no | Embedding model. Default `gemini-embedding-001` (3072 dimensions). |
+| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | no | Token lifetime. Default 30. |
+| `RABBITMQ_PASSWORD` | no | Shared by RabbitMQ, the API and the report worker. Default `devpassword`. |
+| `LOG_LEVEL` | no | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 
-If your checkout does not contain `.env.example`, create `.env` and configure the variables expected by `app/core/config.py` and `docker-compose.yml`.
-
-At minimum, review these settings:
+Frontend variables (set by Compose; for local runs copy `frontend/.env.example` to `frontend/.env.local`):
 
 | Variable | Purpose |
 |---|---|
-| `DATABASE_URL` | Main PostgreSQL connection string |
-| `JWT_SECRET_KEY` | Secret used to sign/verify JWTs |
-| `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | JWT access-token lifetime |
-| `GEMINI_API_KEY` | Google Gemini API key |
-| `GEMINI_MODEL` | Gemini model name |
-| `ADMIN_API_KEY` | Admin API key required by the Compose configuration |
-| `RABBITMQ_PASSWORD` | RabbitMQ password if the report-worker services are enabled |
-| `FASTAPI_BASE_URL` | Backend URL used by the Next.js server |
+| `FASTAPI_BASE_URL` | Where the Next.js **server** reaches the API. Inside Compose it is `http://api:8000`. Never use `localhost` inside a container. |
+| `FASTAPI_LOGIN_PATH` | Login endpoint, default `/api/users/login`. |
 
-Example values for a local Docker Compose environment (replace secrets before use):
+## API reference
 
-```dotenv
-ADMIN_API_KEY=replace-with-a-long-random-value
-JWT_SECRET_KEY=replace-with-a-long-random-signing-secret
-JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
+Interactive documentation: http://localhost:8000/docs
 
-GEMINI_API_KEY=your-gemini-api-key
-GEMINI_MODEL=gemini-3.5-flash-lite
-
-RABBITMQ_PASSWORD=replace-this-password
-FASTAPI_BASE_URL=http://api:8000
-```
-
-Do not commit `.env`, API keys, database passwords, access tokens, or other secrets. The example above is illustrative; use the variable names and defaults required by your checked-out configuration.
-
-## Run with Docker Compose
-
-Run these commands from the repository root (the directory containing `docker-compose.yml`).
-
-### 1. Configure environment
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and provide the required values. In particular, the Compose configuration requires `ADMIN_API_KEY`; set `JWT_SECRET_KEY` and `GEMINI_API_KEY` as appropriate for authentication and AI features.
-
-### 2. Build and start the complete application with one command
-
-Make sure the root `docker-compose.yml` defines both the backend service (`api`) and the frontend service (`books-chat-ui`). The frontend should use `./frontend` as its build context and `Dockerfile.prod` as its Dockerfile, and both services must share the same Compose network.
-
-From the repository root, run:
-
-```bash
-docker compose up --build -d
-```
-
-This single command builds the images for all services in the Compose file that have a `build` configuration (including the FastAPI backend and Next.js frontend) and starts the services in the background. Services that use prebuilt images are pulled as needed; they are not built locally.
-
-Useful alternatives:
-
-```bash
-# Build all services without starting them
-docker compose build
-
-# Build all services without using the build cache
-docker compose build --no-cache
-
-# Start the already-built services
-docker compose up -d
-```
-
-The main Compose stack may also include supporting infrastructure such as PostgreSQL, Redis, Kafka, Elasticsearch, RabbitMQ, and worker services. This can consume substantial memory and CPU.
-
-### 3. Check service status and logs
-
-```bash
-docker compose ps
-docker compose logs -f api
-```
-
-### 4. Open the API
-
-- API root: `http://localhost:8000/`
-- Health check: `http://localhost:8000/health`
-- Database health: `http://localhost:8000/db-health`
-- Swagger UI: `http://localhost:8000/docs`
-- OpenAPI schema: `http://localhost:8000/openapi.json`
-
-### 5. Start the frontend
-
-The root Compose file should define the frontend service if you want to run the full stack together. The frontend service should use the production Dockerfile:
-
-```yaml
-services:
-  books-chat-ui:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.prod
-    container_name: books-chat-ui
-    ports:
-      - "3000:3000"
-    environment:
-      NODE_ENV: production
-      NEXT_TELEMETRY_DISABLED: "1"
-      FASTAPI_BASE_URL: http://api:8000
-      FASTAPI_LOGIN_PATH: /api/users/login
-    depends_on:
-      api:
-        condition: service_started
-    restart: unless-stopped
-```
-
-Ensure the frontend and API are in the same Compose project/network. Do not mount the frontend source directory as a volume in the production service; bind mounts are for development. When both services are defined in the root Compose file, use the single full-stack command above (`docker compose up --build -d`) to build and start the backend and frontend together.
-
-Frontend: `http://localhost:3000`
-
-If the frontend is managed in a separate Compose project, it will not automatically resolve `api` by service name. Attach both projects to a shared Docker network or configure a reachable backend URL.
-
-## Run the backend locally
-
-These commands assume PostgreSQL is available and `DATABASE_URL` is configured.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Apply migrations:
-
-```bash
-alembic upgrade head
-```
-
-Start the API:
-
-```bash
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-Then open `http://localhost:8000/docs`.
-
-> If the project has multiple requirements files or a dedicated dependency group for the LangGraph agent, install the dependency set used by your current checkout. Do not assume an older `requirements.txt` includes every recently added agent dependency.
-
-## Run the frontend locally
-
-```bash
-cd frontend
-npm install
-```
-
-Create `frontend/.env.local`:
-
-```dotenv
-FASTAPI_BASE_URL=http://localhost:8000
-FASTAPI_LOGIN_PATH=/api/users/login
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-For a production build outside Docker:
-
-```bash
-npm run build
-npm run start
-```
-
-The production Dockerfile uses Next.js standalone output. Confirm `output: "standalone"` is configured in `next.config.mjs`.
-
-## API overview
-
-The API includes health checks, book and author routes, AI-related routes, and MCP integration routes. Use the live OpenAPI document at `/docs` or `/openapi.json` as the source of truth for the exact route list and request schemas.
-
-### Book Agent endpoints
-
-| Method | Endpoint | Purpose |
+| Area | Method and path | Auth |
 |---|---|---|
-| `POST` | `/api/v1/agents/book/chat` | Send a message and receive a regular JSON response |
-| `POST` | `/api/v1/agents/book/chat/stream` | Receive the Book Agent response as SSE events |
+| Books | `GET, POST /api/v1/books` - `GET, PATCH, DELETE /api/v1/books/{id}` | public |
+| Authors | `GET, POST /api/v1/authors` - `GET, PATCH, DELETE /api/v1/authors/{id}` | public |
+| Keyword search | `GET /api/v1/search?q=` | public |
+| Semantic search | `GET /genai/semantic-search?q=` | public |
+| RAG | `POST /genai/rag` `{"question": "..."}` | public |
+| Summaries | `POST /genai/summarize`, `GET /genai/books/{id}/summary`, `GET /genai/books/{id}/structured-analysis` | public |
+| Index embeddings | `POST /genai/books/index-embeddings` | public |
+| Reports | `POST /api/v1/reports/books` -> `GET /api/v1/reports/{job}` -> `GET /api/v1/reports/{job}/download` | public |
+| Users | `POST /api/users/register`, `POST /api/users/login`, `GET, PATCH, DELETE /api/users/me` | JWT for `/me` |
+| Book Agent | `POST /api/v1/agents/book/chat`, `POST /api/v1/agents/book/chat/stream` (SSE) | **JWT** |
+| Conversations | `GET, POST /api/v1/conversations`, `/{id}`, `/{id}/messages` | **JWT** |
+| MCP | `POST /mcp/` | **JWT** |
+| Outbox admin | `GET /api/v1/admin/outbox/dead-letters`, `POST /api/v1/admin/outbox/{id}/retry` | `X-Admin-API-Key` |
+| Health | `GET /health`, `GET /db-health` | public |
 
-The streaming endpoint emits events with these event names:
-
-- `conversation` — conversation metadata.
-- `token` — incremental text content.
-- `done` — completion event.
-- `error` — generic stream error event.
-
-Both Book Agent endpoints require authentication. The stream endpoint uses the same conversation context and persistence flow as the regular chat endpoint.
-
-### Health endpoints
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/health` | API process health |
-| `GET` | `/db-health` | Database connectivity check |
-
-### Authentication
-
-Use the authentication endpoint configured by your application (the frontend integration currently expects `/api/users/login`). Obtain a valid access token before calling protected API or agent endpoints.
-
-Example request shape for the streaming endpoint:
+Example: log in, then talk to the agent.
 
 ```bash
-curl -N -X POST "http://localhost:8000/api/v1/agents/book/chat/stream" \
-  -H "Authorization: Bearer $TOKEN" \
+TOKEN=$(curl -s -X POST http://localhost:8000/api/users/login \
   -H "Content-Type: application/json" \
-  -H "Accept: text/event-stream" \
-  -d '{
-    "message": "Find books under 200",
-    "conversation_id": "YOUR_CONVERSATION_ID"
-  }'
+  -d '{"email":"me@example.com","password":"StrongPass123"}' \
+  | python -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+curl -N -X POST http://localhost:8000/api/v1/agents/book/chat/stream \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"message":"Find books under 150"}'
 ```
 
-Use the request schema shown in `/docs` for the exact required fields and formats. Do not commit or share a real bearer token.
-
-## Book Agent and conversation memory
-
-The Book Agent is implemented with LangGraph's ReAct agent pattern and a Gemini chat model. The agent receives read-only catalog tools through the MCP integration in its configured tool set.
-
-Conversation continuity is backed by a PostgreSQL LangGraph checkpointer. A thread identifier associates messages with the appropriate conversation and user context. The conversation service checks ownership and archived status before processing a chat request.
-
-The current implementation supports:
-- Multi-turn conversation context.
-- PostgreSQL-backed checkpoint persistence.
-- Regular request/response chat.
-- Incremental text streaming over SSE.
-- Cancellation handling when an SSE client disconnects.
-
-The current implementation should not be described as having autonomous long-term memory, a vector memory store, or multi-agent supervisor orchestration unless those capabilities are added separately.
-
-## MCP integration
-
-The Model Context Protocol server exposes structured tools and resources for working with the book catalog. The tool inventory captured during development includes:
-
-- `ping`
-- `database_config_check`
-- `database_ping`
-- `search_books`
-- `get_book`
-- `list_authors`
-- `create_author`
-- `update_author`
-- `delete_author`
-- `get_author`
-- `process_books_with_progress`
-- `update_book`
-- `register_featured_resource`
-- `get_client_roots`
-- `recommend_books_with_sampling`
-- `collect_book_preferences`
-
-The exact tools available to the AI Book Agent may be a narrower, read-only subset. Do not assume every MCP server tool is exposed to the agent. The MCP server also exposes catalog resources such as `books://catalog` and `authors://list` in the inspected development configuration.
-
-MCP operations and authorization depend on the server configuration and the authenticated user context.
-
-## Database migrations
-
-Alembic migration files are stored under `alembic/`.
-
-Check the current database revision:
+Example: export a CSV report in the background.
 
 ```bash
-alembic current
+JOB=$(curl -s -X POST http://localhost:8000/api/v1/reports/books | python -c "import sys,json; print(json.load(sys.stdin)['id'])")
+curl -s http://localhost:8000/api/v1/reports/$JOB                          # queued -> processing -> completed
+curl -o books.csv http://localhost:8000/api/v1/reports/$JOB/download
 ```
 
-View migration history:
+## Testing
+
+The backend tests use an in-memory SQLite database, so they need **no Docker, no API keys and no network**.
 
 ```bash
-alembic history
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest
 ```
 
-Apply migrations:
+They cover the book and author APIs (validation, pagination, filters, sorting, outbox events, description persistence), report jobs (queueing, failure handling, path-traversal protection), Kafka notifications, the retry back-off and model configuration. GitHub Actions (`.github/workflows/ci.yml`) also builds the frontend and validates the Compose files.
 
-```bash
-alembic upgrade head
+## Project structure
+
+```text
+.
+├── app/                         FastAPI backend
+│   ├── main.py                  START HERE - app, middleware, routers, lifespan
+│   ├── core/                    config, DB session, Elasticsearch client, events, logging
+│   ├── models/                  SQLAlchemy tables
+│   ├── schemas/                 Pydantic request / response shapes
+│   ├── repositories/            SQL only
+│   ├── services/                business rules, search, Gemini, reports, notifications
+│   │   └── genai/               embeddings, semantic search, RAG, structured output
+│   ├── routers/                 HTTP endpoints
+│   ├── workers/outbox_worker.py DB -> Elasticsearch sync with retries
+│   ├── agents/                  LangGraph Book Agent (prompts, tools, model)
+│   ├── mcp_server/              MCP tools, resources, prompts + JWT middleware
+│   └── sharding/ shared_db/ user_sharding/   learning modules (user_sharding also owns login)
+├── alembic/                     database migrations
+├── worker/                      RabbitMQ report worker, Kafka email worker
+├── scripts/                     maintenance scripts (reindex)
+├── tests/                       pytest suite
+├── frontend/                    Next.js app (layout.jsx is the entry point)
+│   └── app/{lib,hooks,components,api}/
+├── docs/ARCHITECTURE.md         all diagrams and design decisions
+├── k8s/                         sample Kubernetes manifests (API + Postgres only)
+├── docker-compose.yml           full stack
+├── docker-compose.frontend.yml  frontend hot-reload override
+├── Dockerfile                   backend image
+├── Makefile                     shortcuts (make help)
+└── .env.example                 configuration template
 ```
 
-Before applying schema changes to a database with valuable data, take a backup. Do not modify migrations that have already been applied in shared environments; create a new migration instead.
+### Suggested reading order
 
-## Useful Docker commands
-
-```bash
-# Build all services
-docker compose build
-
-# Start services in the background
-docker compose up -d
-
-# List services
-docker compose ps
-
-# Follow API logs
-docker compose logs -f api
-
-# Follow frontend logs
-docker compose logs -f books-chat-ui
-
-# Restart one service
-docker compose restart api
-
-# Stop services without deleting named volumes
-docker compose down
-```
-
-`docker compose down` preserves named volumes. Avoid `docker compose down -v` unless you intentionally want to delete persisted database and service data.
+1. `app/main.py`, then `app/models/book.py` and `app/schemas/book.py`.
+2. One feature through every layer: `repositories/book.py` -> `services/book.py` -> `routers/books.py`.
+3. `models/outbox_event.py` and `workers/outbox_worker.py` (reliable background work).
+4. `services/search.py`, then `services/genai/` (embeddings -> semantic search -> RAG).
+5. `user_sharding/auth.py` (JWT), `mcp_server/server.py` and `agents/` (MCP + LangGraph).
+6. Frontend: `layout.jsx` -> `lib/api.js` -> `api/backend/[...path]/route.js` -> `hooks/useResource.js` -> `components/resources/ResourceManager.jsx`.
 
 ## Troubleshooting
 
-### Frontend cannot connect to FastAPI
-
-- When both services are in the same Compose project, use `FASTAPI_BASE_URL=http://api:8000`.
-- From a browser or host machine, use `http://localhost:8000` for a host-published API.
-- A container's `localhost` refers to that same container, not another service.
-- Confirm both services share a Docker network and that the API service is named `api`.
-
-### Agent endpoint returns `401 Unauthorized`
-
-- Sign in and obtain a fresh access token.
-- Send it as `Authorization: Bearer <access-token>`.
-- Confirm the frontend session/API proxy forwards the access token to FastAPI.
-- Never paste tokens into public issue reports.
-
-### Agent endpoint returns `409 Conflict`
-
-The conversation may be archived. Use the application's unarchive flow or create a new conversation, then retry.
-
-### Gemini request fails
-
-- Confirm `GEMINI_API_KEY` is present in the API container environment.
-- Verify the configured model is available to your Google AI account.
-- Check provider quotas and rate limits.
-- Review API logs for the upstream error.
-
-### Database connection fails
-
-- Confirm PostgreSQL is healthy and `DATABASE_URL` uses the correct service hostname and port.
-- Inside Docker Compose, use the database service name and container port (normally `postgres:5432`), not `localhost`.
-- Check migrations and database logs.
-
-### Production frontend build fails
-
-- Confirm `frontend/next.config.mjs` includes `output: "standalone"`.
-- Confirm `frontend/Dockerfile.prod` copies `.next/standalone` and `.next/static`.
-- Inspect the first actual Next.js build error in the build output.
+| Symptom | Fix |
+|---|---|
+| `JWT_SECRET_KEY environment variable is not configured` | Set it in `.env`, then `docker compose up -d`. |
+| `Set ADMIN_API_KEY in .env` | Set `ADMIN_API_KEY` in `.env`. |
+| `api` waits forever / `db-init` failed | `docker compose logs db-init`. Fix the error and run `docker compose up -d` again (it is safe to repeat). |
+| Login fails with "relation users does not exist" | `db-init` did not finish. Run `docker compose run --rm db-init`. |
+| Containers restart or Docker is slow | Raise Docker Desktop memory to 6 GB or more. Elasticsearch needs about 1 GB alone. |
+| Frontend: "Could not connect to the FastAPI backend" | Check `docker compose ps`. Inside Compose the host is `api`, never `localhost`. |
+| Semantic search / RAG returns nothing | Run the two index commands in [First run](#first-run) and check `GEMINI_API_KEY`. |
+| Dead-lettered outbox events | Open **Operations** in the UI (or `GET /api/v1/admin/outbox/dead-letters`), fix the cause (often a missing Gemini key), then retry. |
+| Port already in use | Stop the other program or change the left side of the `ports:` mapping. |
+| Start from scratch | `docker compose down -v && docker compose up --build -d` (deletes data). |
 
 ## Security notes
 
-- Never commit `.env` files, API keys, JWT secrets, passwords, private keys, or access tokens.
-- Replace all development credentials before deploying.
-- Use HTTPS/TLS in production.
-- Restrict CORS origins to trusted frontend domains.
-- Review authorization for every protected route and MCP operation.
-- Avoid logging credentials or personal data.
-- Use managed secrets or Docker secrets in deployed environments.
-- Back up PostgreSQL data and test migrations before production rollout.
-- Review broker authentication, network exposure, and worker retry behavior before enabling optional infrastructure services.
+- Only the agent, conversations, MCP and `/api/users/me` endpoints require a JWT. The catalogue, search and `/genai` endpoints are **public** by design for this learning project; add `Depends(get_current_user)` before exposing them.
+- The JWT lives in an HTTP-only cookie and is attached by the Next.js server, so browser JavaScript never sees it.
+- Passwords are hashed with Argon2. Database passwords in `docker-compose.yml` are **development defaults**: replace them, and enable Elasticsearch security, before any real deployment.
+- Restrict `origins` in `app/main.py` to your real frontend domain.
+- The API image runs without `--reload`; `docker-compose.yml` adds it for local development only.
 
 ## Roadmap
 
-Potential next improvements:
-
-- Add automated unit, integration, and end-to-end tests for the REST API, MCP tools, agent, and frontend.
-- Add CI workflows for linting, tests, and Docker image builds.
-- Add structured tracing and metrics for agent runs and tool calls.
-- Improve stream reconnection and interrupted-run recovery.
-- Add rate limiting and request quotas for AI endpoints.
-- Document and validate each optional worker and infrastructure integration independently.
-- Add deployment guidance for a production hosting environment.
-
----
-
-## Contributing
-
-1. Fork the repository.
-2. Create a feature branch.
-3. Keep changes focused and include tests where practical.
-4. Run relevant checks locally.
-5. Open a pull request describing the change and how it was tested.
+- Require authentication on write endpoints and add roles.
+- Add pagination and filters to the conversation list in the UI.
+- Replace the fake e-mail worker with a real provider.
+- Add end-to-end tests (Playwright) and frontend unit tests.
+- Add a production Compose profile (managed Postgres and Elasticsearch, secrets management).
 
 ## License
 
-Choose and add a license before publishing this repository. Until a license is added, do not assume others have permission to reuse, distribute, or modify the code.
+No license has been chosen yet. Add a `LICENSE` file before publishing; until then all rights are reserved by the author.

@@ -1,3 +1,11 @@
+"""User account endpoints  ->  /api/users/*
+
+  POST /register  create an account        POST /login   get a JWT
+  GET /me         own profile              PATCH /me     edit profile
+  PATCH /me/password   change password     DELETE /me    delete account
+
+`POST /login` is what the Next.js frontend calls to sign users in.
+"""
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from fastapi import APIRouter, Depends, HTTPException, status

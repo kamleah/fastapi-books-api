@@ -1,4 +1,6 @@
 
+"""Tiny manual smoke test for the shared database module (not part of the API).
+"""
 from sqlalchemy import text
 
 from app.shared_db.database import engine

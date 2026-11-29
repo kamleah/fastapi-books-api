@@ -1,9 +1,16 @@
 
+"""Gemini chat model for LangChain / LangGraph.
+
+`get_cached_gemini_model()` is what the Book Agent uses. It is cached so the
+model object is built once per process instead of once per request.
+"""
 import os
 from functools import lru_cache
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
+
+from app.core.config import get_gemini_model_name
 
 
 def get_gemini_model() -> ChatGoogleGenerativeAI:
@@ -19,19 +26,19 @@ def get_gemini_model() -> ChatGoogleGenerativeAI:
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
-    model_name = os.getenv(
-        "GEMINI_MODEL",
-        "gemini-3.5-flash-lite",
-    )
+    model_name = get_gemini_model_name()
 
     return ChatGoogleGenerativeAI(
         model=model_name,
         google_api_key=api_key,
+        # Low temperature = focused, consistent answers (0 = fully deterministic,
+        # higher = more creative).
         temperature=0.2,
         max_output_tokens=500,
     )
 
 
+# `lru_cache` remembers the return value, so the model is created only once.
 @lru_cache(maxsize=1)
 def get_cached_gemini_model() -> ChatGoogleGenerativeAI:
     """

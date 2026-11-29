@@ -1,4 +1,8 @@
 
+"""Creates the user tables on every user shard (docker compose runs this for you in the
+`db-init` service).
+Without these tables registration and login fail.
+"""
 from app.user_sharding.database import (
     user_shard_engines,
 )

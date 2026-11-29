@@ -1,4 +1,19 @@
 
+"""Book Agent chat endpoints  ->  /api/v1/agents/book/*
+
+  POST /api/v1/agents/book/chat          full answer as JSON
+  POST /api/v1/agents/book/chat/stream   answer streamed with Server-Sent Events (SSE)
+
+Both require a JWT (`Authorization: Bearer <token>`) obtained from
+POST /api/users/login. Each request belongs to a saved Conversation row; the
+AI's actual memory of the chat lives in the LangGraph checkpointer.
+
+SSE events sent by the stream endpoint:
+  conversation -> {"conversation_id": ...}   first, so the UI knows the id
+  token        -> {"content": "..."}         many times, one per text chunk
+  done         -> {"success": true, ...}     when finished
+  error        -> {"success": false, ...}    if something failed
+"""
 from uuid import uuid4
 
 import logging
@@ -50,6 +65,7 @@ async def book_agent_chat(
     payload: BookAgentChatRequest,
     request: Request,
     db: Session = Depends(get_db),
+    # Authentication: decodes the JWT and gives us the user's id and email, or returns 401.
     current_user: dict = Depends(get_current_user),
     access_token: str = Depends(oauth2_scheme),
 ):
@@ -235,7 +251,10 @@ async def book_agent_chat_stream(
             detail=str(exc),
         ) from exc
 
+    # A generator that produces the SSE text. StreamingResponse sends each `yield` to
+    # the browser immediately.
     async def event_generator():
+        # SSE wire format: an `event:` line, a `data:` line, then a blank line.
         def format_event(event: str, data: dict) -> str:
             return (
                 f"event: {event}\n"
@@ -302,6 +321,7 @@ async def book_agent_chat_stream(
                 "SSE generator closed: conversation_id=%s",
                 conversation_id,
             )
+    # Without returning the StreamingResponse nothing would be sent to the client.
     # This return is essential!
     return StreamingResponse(
         event_generator(),

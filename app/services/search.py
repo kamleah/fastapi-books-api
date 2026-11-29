@@ -1,3 +1,9 @@
+"""Elasticsearch helpers for keyword search.
+
+Elasticsearch stores each book as a JSON 'document' inside an 'index'
+(think: table). It builds an inverted index of the words, which makes text
+search fast and lets it rank results by relevance.
+"""
 from elasticsearch import NotFoundError
 from elasticsearch.helpers import bulk
 from sqlalchemy import select
@@ -7,6 +13,8 @@ from app.core.elasticsearch import es_client, BOOKS_INDEX
 from app.models.book import Book
 
 
+# The 'mapping' is the index schema. `text` fields are analysed for full-text search;
+# `keyword` fields are matched exactly (useful for sorting and ISBN).
 BOOK_MAPPING = {
     "properties": {
         "book_id": {"type": "integer"},
@@ -15,6 +23,8 @@ BOOK_MAPPING = {
             "fields": {"keyword": {"type": "keyword"}},
         },
         "isbn": {"type": "keyword"},
+        # scaled_float stores prices as integers internally (x100) - compact and exact
+        # to 2 decimals.
         "price": {"type": "scaled_float", "scaling_factor": 100},
         "author_id": {"type": "integer"},
         "author_name": {
@@ -27,6 +37,7 @@ BOOK_MAPPING = {
 
 
 def ensure_books_index() -> None:
+    """Create the `books` index with our field mapping if it does not exist yet (safe to call many times)."""
     if not es_client.indices.exists(index=BOOKS_INDEX):
         es_client.indices.create(
             index=BOOKS_INDEX,
@@ -35,6 +46,7 @@ def ensure_books_index() -> None:
 
 
 def index_book(book: Book) -> None:
+    """Add or replace ONE book document. `refresh='wait_for'` waits until it is searchable."""
     ensure_books_index()
 
     es_client.index(
@@ -54,6 +66,7 @@ def index_book(book: Book) -> None:
 
 
 def delete_book_from_index(book_id: int) -> None:
+    """Remove one book document. A missing document is not an error."""
     try:
         es_client.delete(
             index=BOOKS_INDEX,
@@ -65,9 +78,13 @@ def delete_book_from_index(book_id: int) -> None:
 
 
 def reindex_all_books(db: Session) -> int:
+    """Rebuild the whole index from PostgreSQL using one bulk request. Returns how many books
+    were indexed. Run it via scripts/reindex_books.py.
+    """
     ensure_books_index()
 
     books = db.scalars(
+        # `joinedload` fetches each book's author in the same SQL query, avoiding one extra query per book (the 'N+1 problem').
         select(Book).options(joinedload(Book.author)).order_by(Book.id)
     ).all()
 
@@ -96,6 +113,7 @@ def reindex_all_books(db: Session) -> int:
 
 
 def search_books(query: str, page: int = 1, size: int = 10) -> dict:
+    """Run a fuzzy multi-field search and return a page of scored results."""
     ensure_books_index()
 
     response = es_client.search(
@@ -106,12 +124,14 @@ def search_books(query: str, page: int = 1, size: int = 10) -> dict:
             "multi_match": {
                 "query": query,
                 "fields": [
+                    # `^3` is a boost: a match in the title counts 3x, an author name match 2x.
                     "title^3",
                     "author_name^2",
                     "isbn",
                     "author_email",
                 ],
                 "type": "best_fields",
+                # Typo tolerance: 'hary poter' still finds 'Harry Potter'.
                 "fuzziness": "AUTO",
             }
         },

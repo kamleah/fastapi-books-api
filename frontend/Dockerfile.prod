@@ -1,3 +1,7 @@
+# PRODUCTION frontend image, built in 3 stages so the final image stays small:
+#   deps    -> install npm packages
+#   builder -> `next build` (uses output: "standalone" from next.config.mjs)
+#   runner  -> only the compiled server, running as a non-root user
 # syntax=docker/dockerfile:1
 
 # ---------- Dependencies ----------

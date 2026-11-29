@@ -1,3 +1,5 @@
+# DEVELOPMENT frontend image: runs `next dev` with hot reload.
+# Production image: frontend/Dockerfile.prod
 FROM node:24-alpine
 
 WORKDIR /app

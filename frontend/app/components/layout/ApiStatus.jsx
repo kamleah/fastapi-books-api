@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * ApiStatus: polls GET /health every 30 s (through the proxy) and shows a green/red
+ * 'API online' indicator.
+ */
+
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 

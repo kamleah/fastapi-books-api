@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * AuthProvider: shares 'who is logged in' with the whole app via React Context.
+ * Use it anywhere with:  const { authenticated, user, logout } = useAuth();
+ */
+
 import {
   createContext,
   useCallback,
@@ -35,6 +40,7 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  // Runs once after the first render: ask the server for the current session.
   useEffect(() => {
     refresh();
   }, [refresh]);

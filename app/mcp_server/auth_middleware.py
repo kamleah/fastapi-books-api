@@ -1,4 +1,10 @@
 
+"""JWT protection for the MCP endpoint (mounted at /mcp in app/main.py).
+
+This is plain ASGI middleware: it wraps the MCP app, reads the
+`Authorization: Bearer <token>` header, validates the JWT and only then lets the
+request through. Otherwise it answers 401 itself.
+"""
 import json
 
 from fastapi import HTTPException

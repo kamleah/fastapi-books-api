@@ -1,4 +1,9 @@
 
+"""Structured output: make Gemini answer with JSON that matches a Pydantic schema.
+
+Instead of free text we pass `response_schema=BookMetadataAnalysis`, so the
+reply is guaranteed to have the fields our code expects.
+"""
 import asyncio
 import json
 import os
@@ -6,6 +11,7 @@ import os
 from google import genai
 from google.genai import types
 
+from app.core.config import get_gemini_model_name
 from app.schemas.genai_structured import BookMetadataAnalysis
 
 
@@ -24,8 +30,9 @@ Return data matching the required JSON schema.
 async def analyze_book_metadata(
     metadata: dict,
 ) -> tuple[BookMetadataAnalysis, str]:
+    """Return `(BookMetadataAnalysis, model_name)` for one book's metadata."""
     api_key = os.getenv("GEMINI_API_KEY")
-    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    model = get_gemini_model_name()
 
     if not api_key:
         raise RuntimeError("Gemini API key is not configured.")
@@ -45,9 +52,12 @@ async def analyze_book_metadata(
                 contents=json.dumps(metadata),
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_INSTRUCTION,
+                    # Ask for JSON instead of prose.
                     response_mime_type="application/json",
                     response_schema=BookMetadataAnalysis,
                     max_output_tokens=500,
+                    # Temperature 0 = the most deterministic, least 'creative' output
+                    # (good for structured data).
                     temperature=0,
                 ),
             ),
@@ -57,6 +67,7 @@ async def analyze_book_metadata(
         if not result.text:
             raise RuntimeError("Gemini returned an empty structured response.")
 
+        # Parse and validate the JSON. If the model broke the schema this raises.
         analysis = BookMetadataAnalysis.model_validate_json(result.text)
         return analysis, model
 

@@ -1,5 +1,9 @@
 "use client";
 
+/**
+ * Global error boundary: shown when a page crashes, with a 'try again' button.
+ */
+
 import Button from "@/components/ui/Button";
 
 export default function GlobalError({ error, reset }) {

@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * ChatProvider: creates the chat state ONCE (in layout.jsx) so it survives page
+ * navigation. Read it with useChat().
+ */
+
 import { createContext, useContext } from "react";
 import { useBookAgentChat } from "@/hooks/useBookAgentChat";
 

@@ -1,4 +1,8 @@
 
+"""Learning module: users sharded by EMAIL across 3 databases (user-shard-0/1/2).
+
+Login looks the user up on the one shard their email maps to, so no cross-shard query is needed.
+"""
 import os
 from contextlib import contextmanager
 
@@ -46,6 +50,8 @@ def get_user_shard_id(email: str) -> int:
         raise ValueError("Email must not be empty")
 
     # Stable across Python processes; unlike hash(), this is deterministic.
+    # A simple stable hash: add up the bytes of the email, then take the remainder.
+    # Python's built-in hash() changes per process, so it cannot be used for routing.
     checksum = sum(normalized_email.encode("utf-8"))
     return checksum % SHARD_COUNT
 

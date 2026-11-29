@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * ThemeToggle: switches light/dark by toggling the `dark` class on <html> and saving
+ * the choice in localStorage.
+ */
+
 import { useSyncExternalStore } from "react";
 import { MoonIcon, SunIcon } from "@/components/ui/Icons";
 

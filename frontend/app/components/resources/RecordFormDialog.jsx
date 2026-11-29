@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * RecordFormDialog: the add/edit form in a modal. Its fields are generated from the
+ * `fields` list in lib/resources.js.
+ */
+
 import { useId, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";

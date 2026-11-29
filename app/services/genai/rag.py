@@ -1,15 +1,25 @@
+"""RAG (Retrieval-Augmented Generation) for the book catalogue.
+
+Why RAG? A language model alone can invent facts. RAG gives it a small set of
+real catalogue entries to read first, so answers stay grounded in your data.
+"""
 from app.services.genai.chat import chat
 from app.services.genai.semantic_search import semantic_search_books
 
 
 async def answer_book_question(question: str) -> dict:
+    # STEP 1 - RETRIEVE: vector search for the 5 books closest in meaning to the question.
     # 1. Retrieve relevant books from Elasticsearch.
+    """Retrieve the most relevant books, then ask Gemini to answer using ONLY them. Returns
+    {question, answer, model, sources}.
+    """
     retrieved = await semantic_search_books(
         query=question,
         size=5,
     )
 
     books = retrieved["results"]
+    # Ignore weak matches. If nothing scores >= 0.80 we answer 'not found' instead of guessing.
     RELEVANCE_THRESHOLD = 0.80
 
     books = [
@@ -26,6 +36,7 @@ async def answer_book_question(question: str) -> dict:
             "sources": [],
         }
 
+    # STEP 2 - AUGMENT: paste the retrieved books into the prompt as context.
     # 2. Build context from the retrieved book metadata.
     context_parts = []
 
@@ -41,6 +52,7 @@ async def answer_book_question(question: str) -> dict:
 
     context = "\n\n".join(context_parts)
 
+    # STEP 3 - GENERATE: the prompt's rules tell the model not to invent anything.
     # 3. Ask Gemini to answer using the retrieved context.
     prompt = f"""
 You are an assistant for a books catalogue.
@@ -67,6 +79,7 @@ Provide an answer supported by the available catalogue context.
 
     answer, model = await chat(prompt)
 
+    # Return the sources too so the UI can show which books the answer came from.
     # 4. Return the answer and source books.
     return {
         "question": question,

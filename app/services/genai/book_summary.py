@@ -1,4 +1,6 @@
 
+"""Book overview prompt. The model only receives metadata, so the rules forbid inventing a plot.
+"""
 from app.services.gemini import generate_text
 
 BOOK_SUMMARY_SYSTEM_INSTRUCTION = """
@@ -19,6 +21,9 @@ Rules:
 
 
 async def summarize_book(metadata: dict) -> tuple[str, str]:
+    """Ask Gemini for a short overview of one book using only the metadata dict. Returns
+    `(text, model_name)`.
+    """
     prompt = (
         "Provide a concise overview of this book using only the "
         "metadata below. Do not infer the book's contents from its title.\n\n"

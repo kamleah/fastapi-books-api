@@ -1,3 +1,13 @@
+/**
+ * Root layout: wraps EVERY page (Next.js App Router).
+ *
+ *   <html>
+ *     Providers: Toast (notifications) -> Auth (who is logged in) -> Chat (AI chat state)
+ *       Header + <main>{page}</main> + Footer
+ *
+ * `children` is the page for the current URL (e.g. app/books/page.jsx). Because the
+ * providers live here, their state survives navigation between pages.
+ */
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/instrument-sans";
 import "./globals.css";
@@ -8,6 +18,7 @@ import { ToastProvider } from "@/components/ui/Toast";
 import { ChatProvider } from "@/components/chat/ChatProvider";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 
+// `metadata` sets the <title> and description for SEO. The `template` adds the site name after each page title.
 export const metadata = {
   title: {
     default: "Books AI Assistant",
@@ -24,8 +35,11 @@ export const viewport = {
 };
 
 // Runs before first paint so the saved (or system) theme never flashes.
+// A tiny script that runs BEFORE the first paint to apply the saved light/dark theme,
+// so the page never flashes the wrong colours.
 const themeScript = `(function(){try{var t=localStorage.getItem("theme");var d=t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d)}catch(e){}})();`;
 
+// Server Component (no "use client"): rendered on the server, so it can export `metadata`.
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
@@ -39,6 +53,7 @@ export default function RootLayout({ children }) {
         >
           Skip to content
         </a>
+        {/* Context providers: any component below can call useToast(), useAuth() or useChat(). */}
         <ToastProvider>
           <AuthProvider>
           <ChatProvider>

@@ -1,3 +1,9 @@
+"""Saved-conversation endpoints  ->  /api/v1/conversations
+
+Powers the chat sidebar: create, list, rename/archive, delete a conversation
+and load its messages. All endpoints require a JWT and only touch the
+caller's own conversations.
+"""
 import logging
 import math
 from uuid import UUID

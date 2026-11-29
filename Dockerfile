@@ -1,8 +1,11 @@
-
+# Backend image (FastAPI). Also reused by the `outbox-worker` and `db-init` services.
+# Build:  docker compose build api
+# Small official Python image.
 FROM python:3.13-slim
 
 WORKDIR /app
 
+# Node.js is needed because the MCP Inspector (ports 6274/6275) is started with npx.
 # Install Node.js 22, npm and npx
 RUN apt-get update && apt-get install -y \
     curl \
@@ -21,6 +24,8 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
+# Copy requirements first: Docker caches this layer, so dependencies are only
+# reinstalled when requirements.txt changes (much faster rebuilds).
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -30,6 +35,8 @@ COPY alembic ./alembic
 COPY alembic.ini ./alembic.ini
 COPY scripts ./scripts
 
+# Documentation only: the API listens on 8000.
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+# Production-safe start command. docker-compose.yml overrides it with --reload for development.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

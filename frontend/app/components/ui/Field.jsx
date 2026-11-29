@@ -1,3 +1,6 @@
+/**
+ * Field: label + hint + input wrapper and the shared input styling.
+ */
 import { cn } from "@/lib/cn";
 
 export const inputClasses =

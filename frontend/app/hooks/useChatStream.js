@@ -8,6 +8,9 @@ import { MAX_MESSAGE_LENGTH } from "@/lib/chat";
  * Streams NDJSON from /api/chat/stream.
  * Each line is {"text": "..."} and the stream ends with {"done": true}.
  */
+// NOTE: the home-page chat uses useBookAgentChat instead. This simpler hook talks to
+// /llm/chat/stream (plain Gemini, no login or memory) and is kept as a small streaming
+// example.
 export function useChatStream() {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -84,11 +87,14 @@ export function useChatStream() {
         };
 
         try {
+          // Read the response body chunk by chunk until the server closes it.
           while (true) {
             const { value, done } = await reader.read();
             if (done) break;
             // Network chunks and NDJSON lines do not necessarily align.
             buffer += decoder.decode(value, { stream: true });
+            // Keep the last, possibly incomplete, line in the buffer and process only
+            // complete lines.
             const lines = buffer.split("\n");
             buffer = lines.pop() ?? "";
             for (const line of lines) handleLine(line);

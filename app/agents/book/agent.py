@@ -1,4 +1,16 @@
 
+"""The Book Agent: a LangGraph 'ReAct' agent powered by Gemini.
+
+ReAct = Reason + Act. The model repeats: think -> maybe call a tool -> read the
+tool result -> think again, until it can give a final answer.
+
+Two entry points used by app/routers/agents.py:
+  * run_book_agent    -> returns the whole answer at once
+  * stream_book_agent -> yields the answer piece by piece (for SSE streaming)
+
+Memory: the `checkpointer` saves the conversation in PostgreSQL under a
+`thread_id`, so the next message in the same thread remembers earlier ones.
+"""
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.prebuilt import create_react_agent
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -29,6 +41,8 @@ def create_book_agent(
         access_token=access_token,
     )
 
+    # Build the agent graph from: the model, its tools, its system prompt and the
+    # memory checkpointer.
     return create_react_agent(
         model=model,
         tools=tools,
@@ -85,6 +99,8 @@ async def run_book_agent(
         },
         config={
             "configurable": {
+                # Same thread_id = same conversation memory. The router builds it as
+                # user:<id>:conversation:<id>.
                 "thread_id": thread_id,
             }
         },
@@ -92,6 +108,7 @@ async def run_book_agent(
 
     messages = result.get("messages", [])
 
+    # Walk backwards to find the last AI message that is a real answer (not a tool call).
     for response in reversed(messages):
         if isinstance(response, AIMessage):
             answer = _extract_text(response.content)
@@ -145,6 +162,7 @@ async def stream_book_agent(
             config=config,
             version="v2",
         ):
+            # LangGraph emits many event types; we only care about chunks of model text.
             if event.get("event") != "on_chat_model_stream":
                 continue
 
@@ -179,6 +197,8 @@ async def stream_book_agent(
                 "Book Agent did not return a valid streaming response."
             )
 
+    # Raised when the browser disconnects mid-stream. Log it and re-raise so cleanup
+    # still happens.
     except asyncio.CancelledError:
         logger.info(
             "Book Agent stream cancelled: thread_id=%s",

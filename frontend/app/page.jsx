@@ -1,3 +1,6 @@
+/**
+ * Home page (/): hero text + the Book Agent chat.
+ */
 import ChatPanel from "@/components/chat/ChatPanel";
 import ShelfHero from "@/components/chat/ShelfHero";
 

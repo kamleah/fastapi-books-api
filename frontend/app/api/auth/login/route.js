@@ -1,11 +1,22 @@
+/**
+ * Login route:  POST /api/auth/login  { email, password }
+ *
+ *   1. Forward the credentials to FastAPI (FASTAPI_LOGIN_PATH, default /api/users/login)
+ *   2. FastAPI returns a JWT  { access_token }
+ *   3. Store it in an HTTP-only cookie and tell the browser only { authenticated: true }
+ *
+ * HTTP-only means JavaScript cannot read the cookie, which protects the token from XSS.
+ */
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Name of the cookie. The other routes in app/api read the same name.
 const COOKIE_NAME = "books_mcp_access_token";
 const LOGIN_PATH = process.env.FASTAPI_LOGIN_PATH || "/api/users/login";
 
+// `secure` is only set for HTTPS, otherwise the cookie would not work on http://localhost.
 function cookieOptions(maxAge, request) {
   // NODE_ENV is production inside the Docker image even for local HTTP.
   // Set Secure only when the incoming browser connection is HTTPS.
@@ -23,6 +34,7 @@ function cookieOptions(maxAge, request) {
   };
 }
 
+// Match the cookie lifetime to the token's own expiry (`exp` claim) so they expire together.
 function getTokenLifetime(token, expiresIn) {
   const suppliedLifetime = Number(expiresIn);
   let maxAge = Number.isFinite(suppliedLifetime) && suppliedLifetime > 0
@@ -108,6 +120,7 @@ export async function POST(request) {
       authenticated: true,
       tokenType: data.token_type || "bearer",
     });
+    // Set the cookie on the response. httpOnly + sameSite=lax are the important security flags.
     response.cookies.set(
       COOKIE_NAME,
       token,

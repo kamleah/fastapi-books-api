@@ -1,4 +1,10 @@
 
+"""Business logic for saved conversations.
+
+Ownership is enforced here: a conversation that belongs to someone else is
+reported as 'not found' (ConversationNotFoundError) so its existence is not
+leaked to other users.
+"""
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -25,6 +31,7 @@ def create_conversation(
     title: str = "New conversation",
     agent_type: str = "book",
 ) -> Conversation:
+    """Create a new conversation row for this user."""
     try:
         conversation = conversation_repository.create_conversation(
             db,
@@ -46,6 +53,7 @@ def get_conversation(
     conversation_id: UUID,
     user_id: UUID,
 ) -> Conversation:
+    """Return the user's conversation or raise ConversationNotFoundError."""
     conversation = conversation_repository.get_conversation_by_id(
         db,
         conversation_id=conversation_id,
@@ -66,6 +74,7 @@ def list_conversations(
     page_size: int = 20,
     include_archived: bool = False,
 ) -> tuple[list[Conversation], int]:
+    """One page of the user's conversations, newest activity first (archived ones hidden by default)."""
     conversations = conversation_repository.get_conversations(
         db,
         user_id=user_id,
@@ -91,6 +100,7 @@ def update_conversation(
     title: str | None = None,
     is_archived: bool | None = None,
 ) -> Conversation:
+    """Rename or archive/unarchive a conversation."""
     conversation = get_conversation(
         db,
         conversation_id=conversation_id,
@@ -121,6 +131,7 @@ async def delete_conversation(
     checkpointer,
 ) -> None:
     # Verify ownership before touching checkpoint data.
+    """Delete the conversation row AND its LangGraph memory (checkpoints) for that thread."""
     conversation = get_conversation(
         db,
         conversation_id=conversation_id,
@@ -157,6 +168,7 @@ def touch_conversation(
     conversation_id: UUID,
     user_id: UUID,
 ) -> Conversation:
+    """Bump `updated_at` so the conversation moves to the top of the list."""
     conversation = get_conversation(
         db,
         conversation_id=conversation_id,
@@ -185,6 +197,7 @@ async def get_conversation_messages(
     checkpointer: BaseCheckpointSaver,
 ) -> ConversationMessagesResponse:
     # Validate conversation ownership.
+    """Rebuild the visible chat history (human + AI messages) from the LangGraph checkpoint."""
     conversation = get_conversation(
         db,
         conversation_id=conversation_id,

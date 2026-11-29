@@ -1,5 +1,10 @@
  "use client";
 
+/**
+ * /operations page: health of the reports/notifications modules and the outbox
+ * dead-letter list, with a retry button for each failed event.
+ */
+
 import { useCallback, useEffect, useState } from "react";
 
 const API = "/api/backend";

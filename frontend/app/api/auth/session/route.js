@@ -1,3 +1,7 @@
+/**
+ * GET /api/auth/session: is the visitor logged in? Reads the cookie and decodes the
+ * token for display (the backend still verifies it on every request).
+ */
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 

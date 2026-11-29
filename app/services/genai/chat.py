@@ -1,3 +1,6 @@
+"""Small helpers that call Gemini with a task-specific 'system instruction' (the standing
+rules for the model).
+"""
 from app.services.gemini import generate_text
 
 

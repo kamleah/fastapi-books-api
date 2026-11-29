@@ -9,6 +9,7 @@
  * to browser JavaScript. This avoids browser CORS for proxied API calls.
  */
 
+// A custom error that also carries the HTTP status, so the UI can react to 401/404/409 etc.
 export class ApiError extends Error {
   constructor(message, status = 0) {
     super(message);
@@ -17,6 +18,8 @@ export class ApiError extends Error {
   }
 }
 
+// FastAPI reports errors as {"detail": ...} (a string, or a list for validation
+// errors). This turns any of those shapes into one readable message.
 function extractMessage(data, status) {
   if (data && typeof data === "object") {
     const detail = data.detail;
@@ -40,6 +43,8 @@ async function readResponse(response) {
 }
 
 /** Call a FastAPI REST endpoint through the same-origin Next.js proxy. */
+// The one function every page uses to call the backend. It prefixes /api/backend,
+// sends/receives JSON and throws ApiError on failure.
 export async function request(path, { method = "GET", body, signal, headers = {} } = {}) {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = normalizedPath.startsWith("/api/backend/")
@@ -70,6 +75,8 @@ export async function request(path, { method = "GET", body, signal, headers = {}
 }
 
 /** Authenticate through Next.js; the JWT is stored in an HTTP-only cookie. */
+// Logs in through the Next.js route /api/auth/login, which stores the JWT in an
+// HTTP-only cookie (JavaScript can never read it).
 export async function login({ email, password }) {
   let response;
   try {
@@ -90,6 +97,7 @@ export async function login({ email, password }) {
   return data;
 }
 
+// Asks the server 'am I logged in?'. Used once on page load by AuthProvider.
 export async function getSession() {
   const response = await fetch("/api/auth/session", {
     method: "GET",

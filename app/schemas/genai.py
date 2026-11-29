@@ -1,3 +1,5 @@
+"""Request/response schemas for the /genai endpoints (chat, summarise, RAG).
+"""
 from pydantic import BaseModel, Field
 
 

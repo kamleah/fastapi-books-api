@@ -1,4 +1,6 @@
 
+"""ORM model for the `conversations` table: one row per saved AI chat (title, owner, archived flag).
+"""
 import uuid
 from datetime import datetime
 
@@ -16,6 +18,7 @@ from app.core.database import Base
 
 
 class Conversation(Base):
+    """Metadata about one chat. The messages themselves are stored by LangGraph's checkpointer, not here."""
     __tablename__ = "conversations"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -24,6 +27,8 @@ class Conversation(Base):
         default=uuid.uuid4,
     )
 
+    # Owner of the conversation. Every query filters by this so users cannot read each
+    # other's chats.
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         nullable=False,

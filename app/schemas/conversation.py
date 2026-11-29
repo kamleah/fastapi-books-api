@@ -1,4 +1,6 @@
 
+"""Schemas for saved conversations and their message history.
+"""
 from datetime import datetime
 from uuid import UUID
 

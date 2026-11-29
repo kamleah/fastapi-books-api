@@ -1,4 +1,6 @@
 
+"""Tables that live on every tenant shard (same schema, different data on each shard).
+"""
 from datetime import datetime
 
 from sqlalchemy import (

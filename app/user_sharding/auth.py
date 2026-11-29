@@ -1,3 +1,12 @@
+"""JWT authentication helpers.
+
+A JWT (JSON Web Token) is a signed string containing the user's id (`sub`),
+email and expiry (`exp`). The server signs it with JWT_SECRET_KEY at login; the
+client sends it back on every request and the server verifies the signature.
+
+IMPORTANT: this module refuses to import if JWT_SECRET_KEY is not set, so the
+API will not start without it (set it in .env).
+"""
 import os
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -17,6 +26,8 @@ JWT_ACCESS_TOKEN_EXPIRE_MINUTES = int(
     os.getenv("JWT_ACCESS_TOKEN_EXPIRE_MINUTES", "30")
 )
 
+# Tells FastAPI to read the `Authorization: Bearer ...` header, and adds the
+# 'Authorize' button to Swagger.
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/users/token")
 
 
@@ -44,6 +55,7 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
     )
 
     try:
+        # Verifies the signature AND the expiry. A tampered or expired token raises JWTError.
         payload = jwt.decode(
             token,
             JWT_SECRET_KEY,

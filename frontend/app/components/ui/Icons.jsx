@@ -1,3 +1,6 @@
+/**
+ * Inline SVG icons (no icon library needed).
+ */
 function Svg({ children, className = "size-5", ...props }) {
   return (
     <svg

@@ -1,4 +1,10 @@
 
+"""Learning module: DATABASE SHARDING by tenant.
+
+Sharding splits one big dataset across several databases. Here each tenant is
+assigned to one of 3 PostgreSQL servers (shard-0/1/2 in docker-compose.yml),
+so all of a tenant's rows live together.
+"""
 import os
 from contextlib import contextmanager
 
@@ -46,6 +52,8 @@ def get_shard_id(tenant_id: int) -> int:
     if tenant_id < 1:
         raise ValueError("tenant_id must be greater than or equal to 1")
 
+    # The routing rule: tenant 1 -> shard 1, 2 -> 2, 3 -> 0, 4 -> 1 ... The same
+    # tenant always lands on the same shard.
     return tenant_id % SHARD_COUNT
 
 

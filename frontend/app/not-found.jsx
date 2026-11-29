@@ -1,3 +1,6 @@
+/**
+ * 404 page.
+ */
 import Link from "next/link";
 import { buttonClasses } from "@/components/ui/Button";
 

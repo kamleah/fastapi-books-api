@@ -1,4 +1,4 @@
-
+# RabbitMQ report worker (learning module). Needs `app` for the DB models.
 FROM python:3.13-slim
 
 WORKDIR /app

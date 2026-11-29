@@ -1,3 +1,5 @@
+"""Table for the shared-database demo (categories).
+"""
 from sqlalchemy import Boolean, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 

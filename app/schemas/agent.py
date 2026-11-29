@@ -1,4 +1,6 @@
 
+"""Request/response schemas for the Book Agent chat endpoints.
+"""
 from uuid import UUID
 
 from pydantic import BaseModel, Field

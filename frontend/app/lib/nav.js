@@ -1,3 +1,6 @@
+/**
+ * Navigation links shown in the header. Add a page to the menu by adding an entry here.
+ */
 export const AI_TOOL_LINKS = [
   { href: "/ai-tools/chat", label: "GenAI Chat" },
   { href: "/ai-tools/summarize", label: "Text Summarizer" },

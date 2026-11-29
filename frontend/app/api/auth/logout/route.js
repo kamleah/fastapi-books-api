@@ -1,3 +1,6 @@
+/**
+ * POST /api/auth/logout: clears the login cookie.
+ */
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";

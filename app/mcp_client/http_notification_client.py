@@ -1,4 +1,8 @@
 
+"""Example MCP client (for learning): connects to /mcp/ over HTTP with a JWT (MCP_ACCESS_TOKEN),
+calls a tool that updates a book and waits for the server's change notification.
+Run it by hand; it is not part of the running application.
+"""
 import asyncio
 import os
 

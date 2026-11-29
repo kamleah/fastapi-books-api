@@ -1,3 +1,6 @@
+/**
+ * /ai-tools: index of the AI tool pages.
+ */
 import Link from "next/link";
 
 export const metadata = { title: "AI Tools" };

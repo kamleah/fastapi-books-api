@@ -1,5 +1,10 @@
 "use client";
 
+/**
+ * /mcp page: a small console for exploring the MCP server (tools, resources, prompts)
+ * through /api/mcp.
+ */
+
 import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
